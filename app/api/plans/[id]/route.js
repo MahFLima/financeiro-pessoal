@@ -4,6 +4,16 @@ import { getSessionUser } from "@/lib/auth.mjs";
 
 export const dynamic = "force-dynamic";
 
+function statusFromError(e, fallback = 400) {
+  const msg = e?.message || "";
+  if (msg.includes("Não autorizado")) return 401;
+  if (msg.includes("não encontrado")) return 404;
+  if (msg.includes("não pode ser excluído")) return 403;
+  if (msg.includes("inválido") || msg.includes("divergente")) return 400;
+  if (msg.includes("JWT_SECRET")) return 500;
+  return fallback;
+}
+
 export async function GET(_req, { params }) {
   try {
     const user = await getSessionUser();
@@ -15,7 +25,7 @@ export async function GET(_req, { params }) {
     if (!plan) return NextResponse.json({ error: "Plano não encontrado" }, { status: 404 });
     return NextResponse.json({ plan });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 400 });
+    return NextResponse.json({ error: e.message || "Erro ao ler plano." }, { status: statusFromError(e) });
   }
 }
 
@@ -39,7 +49,7 @@ export async function PUT(req, { params }) {
     await writePlan(user.id, body);
     return NextResponse.json({ ok: true });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 400 });
+    return NextResponse.json({ error: e.message || "Erro ao salvar plano." }, { status: statusFromError(e) });
   }
 }
 
@@ -53,6 +63,6 @@ export async function DELETE(_req, { params }) {
     await deletePlan(user.id, id);
     return NextResponse.json({ ok: true, plans: await listPlans(user.id) });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 400 });
+    return NextResponse.json({ error: e.message || "Erro ao excluir plano." }, { status: statusFromError(e) });
   }
 }

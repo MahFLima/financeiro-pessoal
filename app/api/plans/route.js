@@ -12,7 +12,9 @@ export async function GET() {
     }
     return NextResponse.json({ plans: await listPlans(user.id) });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 500 });
+    const msg = e?.message || "Erro interno.";
+    const status = msg.includes("JWT_SECRET") ? 500 : 500;
+    return NextResponse.json({ error: msg }, { status });
   }
 }
 
@@ -24,13 +26,18 @@ export async function POST(req) {
     }
     const body = await req.json().catch(() => ({}));
     const plan = await createPlan(user.id, {
-      name: body.name,
-      copyFrom: body.copyFrom,
+      name: typeof body.name === "string" ? body.name : undefined,
+      copyFrom: typeof body.copyFrom === "string" ? body.copyFrom : undefined,
       gross: body.gross,
       net: body.net,
     });
     return NextResponse.json({ plan, plans: await listPlans(user.id) }, { status: 201 });
   } catch (e) {
-    return NextResponse.json({ error: e.message }, { status: 400 });
+    const msg = e.message || "Erro ao criar plano.";
+    const status =
+      msg.includes("não pode ser excluído") || msg.includes("inválido") || msg.includes("não encontrado")
+        ? 400
+        : 400;
+    return NextResponse.json({ error: msg }, { status });
   }
 }

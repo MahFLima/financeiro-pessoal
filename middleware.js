@@ -2,10 +2,11 @@ import { NextResponse } from "next/server";
 import { jwtVerify } from "jose";
 
 const AUTH_COOKIE_NAME = "fp_auth_token";
-const DEFAULT_SECRET = "financeiro_pessoal_secret_key_change_me_in_production_2026";
+const MIN_SECRET_LENGTH = 16;
 
 function getSecret() {
-  const secret = process.env.JWT_SECRET || DEFAULT_SECRET;
+  const secret = process.env.JWT_SECRET;
+  if (!secret || secret.length < MIN_SECRET_LENGTH) return null;
   return new TextEncoder().encode(secret);
 }
 
@@ -23,10 +24,11 @@ export async function middleware(req) {
 
   const token = req.cookies.get(AUTH_COOKIE_NAME)?.value;
   let isValid = false;
+  const secret = getSecret();
 
-  if (token) {
+  if (token && secret) {
     try {
-      const { payload } = await jwtVerify(token, getSecret());
+      const { payload } = await jwtVerify(token, secret);
       if (payload?.sub) {
         isValid = true;
       }
@@ -36,6 +38,12 @@ export async function middleware(req) {
   }
 
   const isAuthPage = pathname === "/login" || pathname === "/register";
+  const isApiRoute = pathname.startsWith("/api/");
+
+  // API protegida: retorna 401 JSON (não redirect HTML)
+  if (!isValid && isApiRoute) {
+    return NextResponse.json({ error: "Não autorizado." }, { status: 401 });
+  }
 
   // Se NÃO está autenticado e tenta acessar página protegida (ex: dashboard /)
   if (!isValid && !isAuthPage) {

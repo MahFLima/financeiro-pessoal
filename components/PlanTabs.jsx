@@ -1,5 +1,11 @@
-"use client";
+﻿"use client";
 import { useState } from "react";
+
+const PROTECTED_PLAN_IDS = new Set(["planA", "planB", "planC"]);
+
+function isProtectedPlan(id) {
+  return PROTECTED_PLAN_IDS.has(id);
+}
 
 export default function PlanTabs({
   plans,
@@ -17,7 +23,7 @@ export default function PlanTabs({
   const [net, setNet] = useState("");
   const [busy, setBusy] = useState(false);
 
-  // Estado para exclusão e edição do plano
+  // Estado para exclusÃ£o e ediÃ§Ã£o do plano
   const [planToDelete, setPlanToDelete] = useState(null);
   const [deleting, setDeleting] = useState(false);
   const [editingId, setEditingId] = useState(null);
@@ -59,9 +65,7 @@ export default function PlanTabs({
 
   const handleDeleteClick = (p, e) => {
     e.stopPropagation();
-    if (plans.length <= 1) {
-      return;
-    }
+    if (isProtectedPlan(p.id)) return;
     setPlanToDelete(p);
   };
 
@@ -113,7 +117,7 @@ export default function PlanTabs({
                       title="Salvar nome"
                       className="rounded-md bg-indigo-600 px-2 py-0.5 text-xs font-bold text-white hover:bg-indigo-700"
                     >
-                      ✓
+                      âœ“
                     </button>
                     <button
                       type="button"
@@ -121,7 +125,7 @@ export default function PlanTabs({
                       title="Cancelar"
                       className="rounded-md px-1.5 py-0.5 text-xs text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
                     >
-                      ✕
+                      âœ•
                     </button>
                   </form>
                 ) : (
@@ -141,19 +145,19 @@ export default function PlanTabs({
                     </button>
 
                     <div className="flex items-center gap-0.5 pr-2">
-                      {/* Botão de Renomear Título */}
+                      {/* BotÃ£o de Renomear TÃ­tulo */}
                       <button
                         type="button"
                         onClick={(e) => startRename(p, e)}
-                        title={`Editar título de ${p.name}`}
-                        aria-label={`Editar título de ${p.name}`}
+                        title={`Editar tÃ­tulo de ${p.name}`}
+                        aria-label={`Editar tÃ­tulo de ${p.name}`}
                         className="opacity-40 group-hover:opacity-100 hover:!opacity-100 rounded-md p-1 text-xs text-slate-400 hover:bg-indigo-50 hover:text-indigo-600 dark:hover:bg-indigo-950/50 dark:hover:text-indigo-400 transition-all"
                       >
-                        ✎
+                        âœŽ
                       </button>
 
-                      {/* Botão de Excluir Plano Inteiro */}
-                      {plans.length > 1 && (
+                      {/* BotÃ£o de Excluir Plano Inteiro */}
+                      {!isProtectedPlan(p.id) && (
                         <button
                           type="button"
                           onClick={(e) => handleDeleteClick(p, e)}
@@ -161,7 +165,7 @@ export default function PlanTabs({
                           aria-label={`Excluir ${p.name}`}
                           className="rounded-md p-1 text-xs font-bold text-slate-400 opacity-60 hover:opacity-100 group-hover:opacity-100 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 transition-all"
                         >
-                          ✕
+                          âœ•
                         </button>
                       )}
                     </div>
@@ -180,15 +184,15 @@ export default function PlanTabs({
           </button>
         </div>
 
-        {/* Botão de Comparação de Cenários */}
+        {/* BotÃ£o de ComparaÃ§Ã£o de CenÃ¡rios */}
         {onOpenComparison && (
           <button
             type="button"
             onClick={onOpenComparison}
             className="inline-flex items-center gap-1.5 rounded-xl border border-slate-200 bg-white px-3 py-2 text-xs font-bold text-slate-700 shadow-xs transition-all hover:border-indigo-300 hover:text-indigo-600 dark:border-slate-800 dark:bg-slate-900 dark:text-slate-200 dark:hover:border-indigo-700 dark:hover:text-indigo-400"
           >
-            <span>⚖️</span>
-            <span>Comparar Cenários</span>
+            <span>âš–ï¸</span>
+            <span>Comparar CenÃ¡rios</span>
           </button>
         )}
       </div>
@@ -204,13 +208,13 @@ export default function PlanTabs({
               required
               value={name}
               onChange={(e) => setName(e.target.value)}
-              placeholder="Ex.: Plano D — Viagem"
+              placeholder="Ex.: Plano D â€” Viagem"
               className="w-48 rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             />
           </label>
 
           <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-            <span className="mb-1 block font-semibold">Salário Bruto (R$)</span>
+            <span className="mb-1 block font-semibold">SalÃ¡rio Bruto (R$)</span>
             <input
               type="number"
               step="0.01"
@@ -222,7 +226,7 @@ export default function PlanTabs({
           </label>
 
           <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-            <span className="mb-1 block font-semibold">Salário Líquido (R$)</span>
+            <span className="mb-1 block font-semibold">SalÃ¡rio LÃ­quido (R$)</span>
             <input
               type="number"
               step="0.01"
@@ -234,16 +238,16 @@ export default function PlanTabs({
           </label>
 
           <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-            <span className="mb-1 block font-semibold">Começar a partir de</span>
+            <span className="mb-1 block font-semibold">ComeÃ§ar a partir de</span>
             <select
               value={copyFrom}
               onChange={(e) => setCopyFrom(e.target.value)}
               className="rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
             >
-              <option value="">Plano limpo em branco (sem entradas nem saídas padrão)</option>
+              <option value="">Plano limpo em branco (sem entradas nem saÃ­das padrÃ£o)</option>
               {plans.map((p) => (
                 <option key={p.id} value={p.id}>
-                  Cópia de {p.name}
+                  CÃ³pia de {p.name}
                 </option>
               ))}
             </select>
@@ -267,7 +271,7 @@ export default function PlanTabs({
         </form>
       )}
 
-      {/* Modal de Confirmação de Exclusão */}
+      {/* Modal de ConfirmaÃ§Ã£o de ExclusÃ£o */}
       {planToDelete && (
         <div
           role="dialog"
@@ -291,13 +295,13 @@ export default function PlanTabs({
                   Excluir Plano?
                 </h3>
                 <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  Ação permanente e irreversível
+                  AÃ§Ã£o permanente e irreversÃ­vel
                 </p>
               </div>
             </div>
 
             <div className="mt-4 rounded-xl border border-rose-100 bg-rose-50/60 p-3 text-xs leading-relaxed text-rose-900 dark:border-rose-950/40 dark:bg-rose-950/20 dark:text-rose-300">
-              Tem certeza que deseja excluir o plano <strong>&ldquo;{planToDelete.name}&rdquo;</strong>? Todas as receitas, despesas e configurações associadas serão apagadas permanentemente.
+              Tem certeza que deseja excluir o plano <strong>&ldquo;{planToDelete.name}&rdquo;</strong>? Todas as receitas, despesas e configuraÃ§Ãµes associadas serÃ£o apagadas permanentemente.
             </div>
 
             <div className="mt-6 flex items-center justify-end gap-2.5">
@@ -334,3 +338,4 @@ export default function PlanTabs({
     </div>
   );
 }
+

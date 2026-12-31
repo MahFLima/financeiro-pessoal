@@ -1,11 +1,19 @@
 ﻿# Financeiro Pessoal
 
 Sistema de planejamento financeiro pessoal com **cenários (Plano A, B, C…)**, feito em Next.js (App Router) + Tailwind CSS.
-Os dados ficam em arquivos `.json` locais (`data/planA.json`, `data/planB.json`, …), lidos e gravados por rotas de API do Next.js via `fs`.
+Cada usuário tem login próprio e seus planos são persistidos em banco (SQLite/libSQL via `@libsql/client`).
 
 ## Como rodar
 
-Requisitos: Node.js 18.17+ (testado no Node 22).
+Requisitos: Node.js 18.17+.
+
+1. Crie um arquivo `.env` (ou `.env.local`) com um segredo JWT forte (obrigatório):
+
+```bash
+JWT_SECRET=coloque_aqui_um_segredo_forte_e_unico_com_16+_chars
+```
+
+2. Instale e rode:
 
 ```bash
 npm install
@@ -14,7 +22,7 @@ npm run dev        # http://localhost:3000
 
 Produção local: `npm run build && npm start`.
 
-Os arquivos `data/planA.json`, `planB.json` e `planC.json` vêm configurados como modelos limpos prontos para preenchimento.
+> **Importante:** `JWT_SECRET` é obrigatório em desenvolvimento e produção. Sem ele, a autenticação falha de forma segura (não há segredo padrão). Ao trocar o segredo, sessões anteriores deixam de valer.
 
 ## O que o sistema faz
 
@@ -35,20 +43,24 @@ Os arquivos `data/planA.json`, `planB.json` e `planC.json` vêm configurados com
 ```
 app/
   page.jsx, layout.jsx, globals.css
+  login/, register/           páginas de autenticação
+  api/auth/*                  login, register, logout, me (sessão via cookie JWT)
   api/plans/route.js          GET lista · POST cria plano
   api/plans/[id]/route.js     GET lê · PUT salva · DELETE exclui
 components/
   Dashboard.jsx               estado, salvamento automático, composição da tela
-  PlanTabs.jsx                abas + criar plano
+  PlanTabs.jsx                abas + criar/renomear/excluir plano
   CashSummary.jsx             entradas / saídas / sobra / reserva / caixa
   CashflowTimeline.jsx        alertas + gráfico + tabela do saldo diário
   IncomeList.jsx, ExpenseList.jsx, AmountCell.jsx, YearOverview.jsx
 lib/
-  finance.mjs                 TODA a lógica de cálculo e simulação (pura, sem fs)
+  finance.mjs                 lógica de cálculo e simulação (pura)
   seed.mjs                    dados iniciais dos planos
-  storage.mjs                 leitura/escrita atômica dos JSON (fs)
-scripts/gen-seed.mjs          `npm run seed`
-data/                         planA.json, planB.json, planC.json
+  storage.mjs                 regras de acesso a planos por usuário
+  db.mjs                      persistência em SQLite/libSQL
+  auth.mjs                    hash de senha + JWT de sessão
+middleware.js                 proteção de rotas (páginas) e 401 para APIs protegidas
+data/                         banco local (quando usa file:), seeds JSON
 ```
 
 ## Premissas e Configurações
