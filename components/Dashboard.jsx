@@ -224,8 +224,13 @@ export default function Dashboard() {
         e.returnValue = "";
       }
     };
+    const online = () => saver.retryNow();
     window.addEventListener("beforeunload", warn);
-    return () => window.removeEventListener("beforeunload", warn);
+    window.addEventListener("online", online);
+    return () => {
+      window.removeEventListener("beforeunload", warn);
+      window.removeEventListener("online", online);
+    };
   }, [saver]);
 
   /* ---- ações de planos ---- */

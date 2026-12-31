@@ -63,6 +63,17 @@ test("falha de rede: avisa que há pendência e tenta de novo sozinho", async ()
   assert.equal(saver.hasPending(), false);
 });
 
+test("conexão voltou: salva na hora, sem esperar a próxima tentativa", async () => {
+  const { server, saver } = setup({ retryMs: [60000] });
+  server.before = once(fail(new Error("sem rede")));
+  saver.update({ id: "planA", v: 1 });
+  assert.equal(await saver.flush(), false);
+  assert.equal(await saver.retryNow(), true);
+  assert.equal(server.plan.v, 1);
+  assert.equal(saver.hasPending(), false);
+  saver.discard();
+});
+
 test("sessão expirada não fica repetindo, mas mantém a alteração", async () => {
   const { server, saver } = setup();
   server.before = once(fail(httpError(401)));
