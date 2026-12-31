@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { IconEye, IconEyeOff, IconWarning, IconSpinner } from "@/components/ui/icons";
 
 export default function LoginPage() {
   const [email, setEmail] = useState("");
@@ -57,7 +58,7 @@ export default function LoginPage() {
           <form className="space-y-5" onSubmit={handleSubmit}>
             {error && (
               <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50/90 p-3.5 text-xs font-semibold text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
-                <span>⚠️</span>
+                <IconWarning className="h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
             )}
@@ -100,16 +101,17 @@ export default function LoginPage() {
                   required
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
-                  placeholder="••••••••"
+                  placeholder="********"
                   className="block w-full rounded-xl border border-slate-300 bg-white px-3.5 py-2.5 pr-10 text-sm text-slate-900 placeholder-slate-400 shadow-xs transition-all focus:border-indigo-500 focus:outline-hidden focus:ring-2 focus:ring-indigo-500/20 dark:border-slate-700 dark:bg-slate-800 dark:text-white dark:placeholder-slate-500"
                 />
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                   tabIndex={-1}
                 >
-                  {showPassword ? "🙈" : "👁️"}
+                  {showPassword ? <IconEyeOff className="h-4 w-4" /> : <IconEye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
@@ -121,11 +123,8 @@ export default function LoginPage() {
             >
               {loading ? (
                 <>
-                  <svg className="h-4 w-4 animate-spin text-white" viewBox="0 0 24 24" fill="none">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                  </svg>
-                  <span>Entrando…</span>
+                  <IconSpinner className="h-4 w-4 text-white" />
+                  <span>Entrando...</span>
                 </>
               ) : (
                 <span>Entrar no Sistema</span>

@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { brl, fmtDate, monthLabel } from "@/lib/finance.mjs";
+import { IconAlert, IconCalendar, IconCheckCircle, IconDot, IconWarning } from "@/components/ui/icons";
 
 function BalanceChart({ sim, month, hoveredDay, onHoverDay }) {
   const W = 720;
@@ -155,7 +156,7 @@ function BalanceChart({ sim, month, hoveredDay, onHoverDay }) {
         >
           <div className="flex items-center justify-between gap-3 border-b border-slate-100 pb-2 dark:border-slate-800">
             <span className="font-bold text-slate-900 dark:text-slate-100">
-              📅 {fmtDate(month, hoveredData.day)}
+              {fmtDate(month, hoveredData.day)}
             </span>
             <span
               className={`font-extrabold tabular-nums ${
@@ -171,7 +172,10 @@ function BalanceChart({ sim, month, hoveredDay, onHoverDay }) {
               {hoveredData.events.map((e) => (
                 <div key={e.key} className="flex items-center justify-between gap-2.5">
                   <span className="truncate text-slate-600 dark:text-slate-300">
-                    {e.type === "in" ? "🟢" : "🔴"} {e.description}
+                    <span className="inline-flex items-center gap-1.5">
+                      <IconDot className={e.type === "in" ? "h-2.5 w-2.5 text-emerald-500" : "h-2.5 w-2.5 text-rose-500"} />
+                      <span>{e.description}</span>
+                    </span>
                   </span>
                   <span
                     className={`font-bold tabular-nums ${
@@ -238,7 +242,7 @@ export default function CashflowTimeline({ sim, month }) {
             key={`d${i}`}
             className="flex items-start gap-2 rounded-xl border border-red-200 bg-red-50/80 p-3 text-sm text-red-900 shadow-sm dark:border-red-900/50 dark:bg-red-950/30 dark:text-red-300"
           >
-            <span className="text-base">🚨</span>
+            <IconWarning className="h-4 w-4 shrink-0 mt-0.5" />
             <div>{a.message}</div>
           </div>
         ))}
@@ -247,13 +251,13 @@ export default function CashflowTimeline({ sim, month }) {
             key={`w${i}`}
             className="flex items-start gap-2 rounded-xl border border-amber-200 bg-amber-50/80 p-3 text-sm text-amber-900 shadow-sm dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"
           >
-            <span className="text-base">⚠️</span>
+            <IconWarning className="h-4 w-4 shrink-0 mt-0.5" />
             <div>{a.message}</div>
           </div>
         ))}
         {sim.alerts.length === 0 && (
           <div className="flex items-center gap-2 rounded-xl border border-emerald-200 bg-emerald-50/80 p-3 text-sm text-emerald-900 shadow-sm dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300">
-            <span className="text-base">✅</span>
+            <IconCheckCircle className="h-4 w-4 shrink-0 mt-0.5" />
             <span className="font-medium">Saldo positivo e seguro durante todo o mês. Nenhuma conta sem cobertura.</span>
           </div>
         )}

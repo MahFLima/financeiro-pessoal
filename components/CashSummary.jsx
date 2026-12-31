@@ -1,5 +1,7 @@
 "use client";
 import { brl, monthLabel } from "@/lib/finance.mjs";
+import { IconAlert, IconWarning, IconShield, IconTrophy, IconLock, IconSparkles, IconCheckCircle, IconWallet, IconTrendUp, IconTrendDown, IconPiggy, IconCalendar, IconArrowLeftRight, IconCheck } from "@/components/ui/icons";
+
 
 function Card({ label, value, sub, icon, tone = "slate", highlight = false, action = null }) {
   const tones = {
@@ -86,25 +88,25 @@ export default function CashSummary({
   const target6Months = reserveMetrics ? reserveMetrics.target6Months : 0;
 
   let safetyTier = {
-    badge: "🚨 Em Formação",
+    badge: " Em Formação",
     desc: "Iniciando a cobertura dos gastos fixos essenciais.",
     color: "text-amber-600 dark:text-amber-400 bg-amber-50 dark:bg-amber-950/40 border-amber-200 dark:border-amber-900/50",
   };
   if (covered >= 6) {
     safetyTier = {
-      badge: "🛡️ Blindado (6+ meses)",
+      badge: " Blindado (6+ meses)",
       desc: "Excelente! Sua reserva cobre mais de 6 meses de contas fixas.",
       color: "text-emerald-700 dark:text-emerald-300 bg-emerald-50 dark:bg-emerald-950/40 border-emerald-200 dark:border-emerald-800",
     };
   } else if (covered >= 3) {
     safetyTier = {
-      badge: "🥈 Confortável (3 a 6 meses)",
+      badge: " Confortável (3 a 6 meses)",
       desc: "Bom nível de proteção para imprevistos e emergências.",
       color: "text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/40 border-indigo-200 dark:border-indigo-800",
     };
   } else if (covered >= 1) {
     safetyTier = {
-      badge: "🥉 Básico (1 a 3 meses)",
+      badge: " Básico (1 a 3 meses)",
       desc: "Garante o sustento imediato do próximo mês.",
       color: "text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-950/40 border-sky-200 dark:border-sky-800",
     };
@@ -117,8 +119,7 @@ export default function CashSummary({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-200 bg-emerald-50/85 px-4 py-3 shadow-xs backdrop-blur-sm dark:border-emerald-800 dark:bg-emerald-950/40">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-emerald-100 text-base dark:bg-emerald-900/60">
-              🔒
-            </span>
+              </span>
             <div>
               <p className="text-sm font-bold text-emerald-800 dark:text-emerald-300">
                 Mês {month ? monthLabel(month) : ""} Fechado!
@@ -147,7 +148,7 @@ export default function CashSummary({
         <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-teal-200 bg-teal-50/85 px-4 py-3 shadow-xs backdrop-blur-sm dark:border-teal-800 dark:bg-teal-950/40">
           <div className="flex items-center gap-2.5">
             <span className="flex h-8 w-8 items-center justify-center rounded-xl bg-teal-100 text-base dark:bg-teal-900/60">
-              🎉
+              
             </span>
             <div>
               <p className="text-sm font-bold text-teal-800 dark:text-teal-300">
@@ -164,9 +165,9 @@ export default function CashSummary({
             <button
               type="button"
               onClick={onCloseMonth}
-              className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white hover:bg-teal-700 dark:bg-teal-700 dark:hover:bg-teal-600 transition-colors shadow-xs"
+              className="inline-flex items-center gap-2 rounded-xl bg-teal-600 px-4 py-2 text-xs font-bold text-white hover:bg-teal-700 dark:bg-teal-700 dark:hover:bg-teal-600 transition-colors shadow-xs"
             >
-              🔒 Fechar Mês Agora
+              <IconLock className="h-4 w-4" /> Fechar Mês Agora
             </button>
           )}
         </div>
@@ -178,22 +179,22 @@ export default function CashSummary({
           label="Entradas"
           value={brl(s.entradas)}
           tone="green"
-          icon="↓"
+          icon={<IconTrendUp className="h-4 w-4" />}
           sub="Salário + adicionais"
         />
         <Card
           label="Saídas"
           value={brl(s.saidas)}
           tone="slate"
-          icon="↑"
+          icon={<IconTrendDown className="h-4 w-4" />}
           sub={`Pagas ${brl(s.pagas)} · A pagar ${brl(s.aPagar)}`}
         />
         <Card
           label="Sobra do mês"
           value={brl(s.sobra)}
           tone={deficit ? "red" : "slate"}
-          icon="="
-          sub={deficit ? "⚠️ Déficit no mês" : "Entradas − Saídas"}
+          icon={<IconPiggy className="h-4 w-4" />}
+          sub={deficit ? " Déficit no mês" : "Entradas − Saídas"}
         />
 
         {/* Card Reserva */}
@@ -201,7 +202,7 @@ export default function CashSummary({
           label="Reserva (50%)"
           value={brl(s.reserva)}
           tone="indigo"
-          icon="🛡️"
+          icon={<IconShield className="h-4 w-4" />}
           sub={
             netToReserve !== 0 ? (
               <span className="font-semibold text-indigo-700 dark:text-indigo-300">
@@ -233,7 +234,7 @@ export default function CashSummary({
           value={brl(s.caixa)}
           tone={deficit ? "red" : "amber"}
           highlight={!deficit && s.caixa > 0}
-          icon="💳"
+          icon={<IconWallet className="h-4 w-4" />}
           sub={
             netToReserve !== 0 ? (
               <span className="font-semibold text-amber-700 dark:text-amber-300">
@@ -274,7 +275,7 @@ export default function CashSummary({
                 onClick={onPayOverdue}
                 className="font-bold text-indigo-600 hover:text-indigo-700 dark:text-indigo-400 dark:hover:text-indigo-300 hover:underline"
               >
-                Pagar contas até hoje ⚡
+                Pagar contas até hoje 
               </button>
             )}
           </div>
@@ -331,7 +332,7 @@ export default function CashSummary({
         <div className="card-hover rounded-2xl border border-slate-200/80 bg-white/90 p-4 shadow-xs backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/90">
           <div className="mb-2 flex items-center justify-between">
             <span className="text-xs font-bold text-slate-800 dark:text-slate-200">
-              🛡️ Termômetro da Reserva de Emergência
+               Termômetro da Reserva de Emergência
             </span>
             <span className={`rounded-full border px-2.5 py-0.5 text-[11px] font-bold ${safetyTier.color}`}>
               {safetyTier.badge}
@@ -358,15 +359,15 @@ export default function CashSummary({
           {/* Marcos Visuais: 1 Mês, 3 Meses, 6 Meses */}
           <div className="mt-3 grid grid-cols-3 gap-1.5 pt-1 text-center">
             <div className={`rounded-xl border p-1.5 text-[11px] ${covered >= 1 ? "border-emerald-200 bg-emerald-50/70 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300" : "border-slate-200/60 bg-slate-50 text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400"}`}>
-              <div className="font-bold">{covered >= 1 ? "✓ 1 Mês" : "1 Mês"}</div>
+              <div className="font-bold">{covered >= 1 ? " 1 Mês" : "1 Mês"}</div>
               <div className="text-[10px] tabular-nums opacity-80">{brl(target1Month)}</div>
             </div>
             <div className={`rounded-xl border p-1.5 text-[11px] ${covered >= 3 ? "border-indigo-200 bg-indigo-50/70 text-indigo-800 dark:border-indigo-900/50 dark:bg-indigo-950/30 dark:text-indigo-300" : "border-slate-200/60 bg-slate-50 text-slate-500 dark:border-slate-800 dark:bg-slate-800/40 dark:text-slate-400"}`}>
-              <div className="font-bold">{covered >= 3 ? "✓ 3 Meses" : "3 Meses"}</div>
+              <div className="font-bold">{covered >= 3 ? <span className="inline-flex items-center gap-1"><IconCheck className="h-3 w-3" /> 3 Meses</span> : "3 Meses"}</div>
               <div className="text-[10px] tabular-nums opacity-80">{brl(target3Months)}</div>
             </div>
             <div className={`rounded-xl border p-1.5 text-[11px] ${covered >= 6 ? "border-emerald-200 bg-emerald-50/70 text-emerald-800 dark:border-emerald-900/50 dark:bg-emerald-950/30 dark:text-emerald-300" : "border-amber-200 bg-amber-50/60 text-amber-800 dark:border-amber-900/50 dark:bg-amber-950/30 dark:text-amber-300"}`}>
-              <div className="font-bold">{covered >= 6 ? "🏆 6 Meses" : "Meta 6M"}</div>
+              <div className="font-bold">{covered >= 6 ? " 6 Meses" : "Meta 6M"}</div>
               <div className="text-[10px] tabular-nums opacity-80">{brl(target6Months)}</div>
             </div>
           </div>

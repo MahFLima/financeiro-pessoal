@@ -1,5 +1,6 @@
 "use client";
 import { brl, isMonthClosed, monthLabel, summarize } from "@/lib/finance.mjs";
+import { IconLock } from "@/components/ui/icons";
 
 // Visão geral dos meses do plano (clique numa linha para abrir o mês).
 export default function YearOverview({ plan, months, current, onSelect }) {
@@ -71,13 +72,14 @@ export default function YearOverview({ plan, months, current, onSelect }) {
                         </span>
                       )}
                       {closed && (
-                        <span title="Mês fechado" className="rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">
-                          🔒 fechado
+                        <span title="Mês fechado" className="inline-flex items-center gap-1 rounded-md bg-emerald-100 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-900/60 dark:text-emerald-300">
+                          <IconLock className="h-3 w-3" />
+                          fechado
                         </span>
                       )}
                       {!closed && prevClosed && (
                         <span title="Caixa carregado do mês anterior" className="rounded-md bg-teal-100 px-1.5 py-0.5 text-[10px] font-bold text-teal-700 dark:bg-teal-900/60 dark:text-teal-300">
-                          ↗ carry
+                          carry
                         </span>
                       )}
                     </span>

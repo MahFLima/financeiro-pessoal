@@ -59,7 +59,7 @@ lib/
   storage.mjs                 regras de acesso a planos por usuário
   db.mjs                      persistência em SQLite/libSQL
   auth.mjs                    hash de senha + JWT de sessão
-middleware.js                 proteção de rotas (páginas) e 401 para APIs protegidas
+proxy.js                      proteção de rotas (páginas) e 401 para APIs protegidas
 data/                         banco local (quando usa file:), seeds JSON
 ```
 

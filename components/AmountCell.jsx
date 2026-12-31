@@ -1,6 +1,7 @@
 "use client";
 import { useState } from "react";
 import { brl } from "@/lib/finance.mjs";
+import { IconPencil, IconX } from "@/components/ui/icons";
 
 // Valor clicável que vira campo de edição.
 // "Só este mês" grava um override da ocorrência; "Este e próximos" replica nos meses seguintes.
@@ -24,12 +25,16 @@ export default function AmountCell({ occ, onChange, className = "" }) {
         type="button"
         onClick={start}
         title="Clique para editar o valor"
-        className={`rounded-lg px-2 py-0.5 text-right font-semibold tabular-nums transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 ${
+        className={`inline-flex items-center gap-1 rounded-lg px-2 py-0.5 text-right font-semibold tabular-nums transition-colors hover:bg-slate-100 dark:hover:bg-slate-800 ${
           occ.overridden ? "text-amber-600 dark:text-amber-400 font-bold" : ""
         } ${className}`}
       >
         {brl(occ.amount)}
-        {occ.overridden && <span className="ml-1 text-[11px]" title="Valor editado manualmente">✎</span>}
+        {occ.overridden && (
+          <span className="text-amber-500 dark:text-amber-400" title="Valor editado manualmente">
+            <IconPencil className="h-3 w-3" />
+          </span>
+        )}
       </button>
     );
   }
@@ -68,9 +73,10 @@ export default function AmountCell({ occ, onChange, className = "" }) {
       <button
         type="button"
         onClick={() => setEditing(false)}
-        className="rounded-lg p-1 text-xs text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
+        aria-label="Cancelar edição"
+        className="rounded-lg p-1 text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
       >
-        ✕
+        <IconX className="h-3.5 w-3.5" />
       </button>
     </div>
   );

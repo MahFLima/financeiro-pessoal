@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { IconEye, IconEyeOff, IconWarning, IconSpinner } from "@/components/ui/icons";
 
 export default function RegisterPage() {
   const [name, setName] = useState("");
@@ -70,7 +71,7 @@ export default function RegisterPage() {
           <form className="space-y-4" onSubmit={handleSubmit}>
             {error && (
               <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50/90 p-3.5 text-xs font-semibold text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
-                <span>⚠️</span>
+                <IconWarning className="h-4 w-4 shrink-0" />
                 <span>{error}</span>
               </div>
             )}
@@ -141,10 +142,11 @@ export default function RegisterPage() {
                 <button
                   type="button"
                   onClick={() => setShowPassword(!showPassword)}
-                  className="absolute right-3 top-1/2 -translate-y-1/2 text-sm text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                  className="absolute right-3 top-1/2 -translate-y-1/2 text-slate-400 hover:text-slate-600 dark:hover:text-slate-300"
+                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
                   tabIndex={-1}
                 >
-                  {showPassword ? "🙈" : "👁️"}
+                  {showPassword ? <IconEyeOff className="h-4 w-4" /> : <IconEye className="h-4 w-4" />}
                 </button>
               </div>
             </div>
@@ -178,11 +180,8 @@ export default function RegisterPage() {
             >
               {loading ? (
                 <>
-                  <svg className="h-4 w-4 animate-spin text-white" viewBox="0 0 24 24" fill="none">
-                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
-                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
-                  </svg>
-                  <span>Criando conta…</span>
+                  <IconSpinner className="h-4 w-4 text-white" />
+                  <span>Criando conta...</span>
                 </>
               ) : (
                 <span>Criar Conta Gratuita</span>

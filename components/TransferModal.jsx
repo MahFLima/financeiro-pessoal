@@ -1,6 +1,7 @@
 "use client";
 import { useMemo, useState } from "react";
-import { brl, calculateBucketBalances, daysInMonth, getPlanBuckets, monthLabel } from "@/lib/finance.mjs";
+import { brl, calculateBucketBalances, daysInMonth, monthLabel } from "@/lib/finance.mjs";
+import { IconArrowLeftRight, IconWallet, IconX, BucketIcon, IconShield } from "@/components/ui/icons";
 
 export default function TransferModal({
   month,
@@ -14,13 +15,13 @@ export default function TransferModal({
   const buckets = useMemo(() => calculateBucketBalances(plan, month), [plan, month]);
   const principalBucket = buckets.find((b) => b.id === "principal") || { id: "principal", name: "Reserva Principal", balance: 0 };
 
-  // Modo: 'caixa_principal' (Caixa Livre ⇄ Reserva Principal) ou 'buckets' (Entre Caixinhas)
+  // Modo: 'caixa_principal' (Caixa Livre <-> Reserva Principal) ou 'buckets' (Entre Caixinhas)
   const [mode, setMode] = useState(initialConfig.mode || (initialConfig.to && initialConfig.to !== "principal" ? "buckets" : "caixa_principal"));
 
-  // Modo 1: Caixa ⇄ Principal
+  // Modo 1: Caixa <-> Principal
   const [direction, setDirection] = useState("caixa_to_principal"); // 'caixa_to_principal' | 'principal_to_caixa'
 
-  // Modo 2: Caixinha ⇄ Caixinha
+  // Modo 2: Caixinha <-> Caixinha
   const [fromBucket, setFromBucket] = useState(initialConfig.from || "principal");
   const [toBucket, setToBucket] = useState(
     initialConfig.to && initialConfig.to !== "principal"
@@ -42,7 +43,7 @@ export default function TransferModal({
   const projectedCaixa = isAporte ? currentCaixa - numAmount : currentCaixa + numAmount;
   const projectedPrincipal = isAporte ? currentPrincipal + numAmount : currentPrincipal - numAmount;
 
-  // Para modo Caixinha ⇄ Caixinha
+  // Para modo Caixinha <-> Caixinha
   const sourceBucketObj = buckets.find((b) => b.id === fromBucket) || principalBucket;
   const targetBucketObj = buckets.find((b) => b.id === toBucket) || principalBucket;
   const projectedSource = (sourceBucketObj.balance || 0) - numAmount;
@@ -115,8 +116,8 @@ export default function TransferModal({
         <div className="flex items-center justify-between border-b border-slate-100 pb-4 dark:border-slate-800">
           <div>
             <div className="flex items-center gap-2">
-              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300 text-sm">
-                ⇄
+              <span className="flex h-7 w-7 items-center justify-center rounded-lg bg-indigo-100 text-indigo-700 dark:bg-indigo-950/60 dark:text-indigo-300">
+                <IconArrowLeftRight className="h-4 w-4" />
               </span>
               <h2 className="text-lg font-extrabold text-slate-900 dark:text-white">
                 Movimentação Financeira
@@ -130,9 +131,10 @@ export default function TransferModal({
           <button
             type="button"
             onClick={onClose}
+            aria-label="Fechar"
             className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
           >
-            ✕
+            <IconX className="h-5 w-5" />
           </button>
         </div>
 
@@ -147,7 +149,7 @@ export default function TransferModal({
                 : "text-slate-600 hover:text-slate-900 dark:text-slate-400 dark:hover:text-white"
             }`}
           >
-            Caixa Livre ⇄ Reserva Principal
+            Caixa Livre &harr; Reserva Principal
           </button>
           <button
             type="button"
@@ -165,7 +167,7 @@ export default function TransferModal({
         {/* Formulário */}
         <form onSubmit={handleSubmit} className="mt-5 space-y-4">
           {mode === "caixa_principal" ? (
-            /* Modo 1: Caixa ⇄ Principal */
+            /* Modo 1: Caixa <-> Principal */
             <div>
               <label className="text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
                 Direção da Movimentação
@@ -181,7 +183,7 @@ export default function TransferModal({
                   }`}
                 >
                   <div className="text-xs font-bold flex items-center gap-1.5">
-                    <span>💳 ➔ 🛡️</span>
+                    <IconWallet className="h-4 w-4" />
                     <span>Aportar na Reserva</span>
                   </div>
                   <div className="mt-1 text-[11px] opacity-80">
@@ -199,7 +201,7 @@ export default function TransferModal({
                   }`}
                 >
                   <div className="text-xs font-bold flex items-center gap-1.5">
-                    <span>🛡️ ➔ 💳</span>
+                    <IconShield className="h-4 w-4" />
                     <span>Resgatar da Reserva</span>
                   </div>
                   <div className="mt-1 text-[11px] opacity-80">
@@ -209,7 +211,7 @@ export default function TransferModal({
               </div>
             </div>
           ) : (
-            /* Modo 2: Caixinha ⇄ Caixinha */
+            /* Modo 2: Caixinha <-> Caixinha */
             <div>
               <div className="grid grid-cols-[1fr,auto,1fr] items-center gap-2">
                 <div>
@@ -223,7 +225,7 @@ export default function TransferModal({
                   >
                     {buckets.map((b) => (
                       <option key={b.id} value={b.id} disabled={b.id === toBucket}>
-                        {b.icon} {b.name} ({brl(b.balance)})
+                        {b.name} ({brl(b.balance)})
                       </option>
                     ))}
                   </select>
@@ -233,9 +235,10 @@ export default function TransferModal({
                   type="button"
                   onClick={handleSwapBuckets}
                   title="Inverter origem e destino"
+                  aria-label="Inverter origem e destino"
                   className="mt-5 rounded-full border border-slate-200 bg-slate-50 p-2 text-slate-600 hover:bg-indigo-50 hover:text-indigo-600 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-300"
                 >
-                  ⇄
+                  <IconArrowLeftRight className="h-4 w-4" />
                 </button>
 
                 <div>
@@ -249,7 +252,7 @@ export default function TransferModal({
                   >
                     {buckets.map((b) => (
                       <option key={b.id} value={b.id} disabled={b.id === fromBucket}>
-                        {b.icon} {b.name} ({brl(b.balance)})
+                        {b.name} ({brl(b.balance)})
                       </option>
                     ))}
                   </select>
@@ -416,10 +419,10 @@ export default function TransferModal({
                   <li key={t.id} className="py-2 flex items-center justify-between">
                     <div>
                       <div className="font-semibold text-slate-800 dark:text-slate-200">
-                        {getBucketName(t.from)} ➔ {getBucketName(t.to)}
+                        {getBucketName(t.from)} &rarr; {getBucketName(t.to)}
                       </div>
                       <div className="text-[11px] text-slate-400">
-                        Dia {t.day} {t.note ? `• ${t.note}` : ""}
+                        Dia {t.day} {t.note ? `- ${t.note}` : ""}
                       </div>
                     </div>
                     <div className="flex items-center gap-2">
@@ -431,9 +434,10 @@ export default function TransferModal({
                           type="button"
                           onClick={() => onRemoveTransfer(t.id)}
                           title="Remover movimentação"
+                          aria-label="Remover movimentação"
                           className="rounded-lg p-1 text-slate-400 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50"
                         >
-                          ✕
+                          <IconX className="h-4 w-4" />
                         </button>
                       )}
                     </div>

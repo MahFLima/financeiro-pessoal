@@ -1,6 +1,7 @@
 "use client";
 import { useMemo } from "react";
 import { brl, calculatePlanMetrics } from "@/lib/finance.mjs";
+import { IconX, IconTrophy, IconShield, IconAlert } from "@/components/ui/icons";
 
 export default function PlanComparisonModal({ plansData, activeId, onSelectPlan, onClose }) {
   // plansData é um array de objetos de planos completos [{ id, name, focus, ... }]
@@ -29,15 +30,16 @@ export default function PlanComparisonModal({ plansData, activeId, onSelectPlan,
               Comparativo de Cenários (Planos)
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Compare a projeção de 14 meses (nov/2026 → dez/2027) entre todos os seus planos.
+              Compare a projeção de 14 meses (nov/2026 a dez/2027) entre todos os seus planos.
             </p>
           </div>
           <button
             type="button"
             onClick={onClose}
+            aria-label="Fechar"
             className="flex h-8 w-8 items-center justify-center rounded-full text-slate-400 hover:bg-slate-100 hover:text-slate-600 dark:hover:bg-slate-800 dark:hover:text-slate-200"
           >
-            ✕
+            <IconX className="h-5 w-5" />
           </button>
         </div>
 
@@ -81,13 +83,13 @@ export default function PlanComparisonModal({ plansData, activeId, onSelectPlan,
                         </div>
                         <div className="mt-1 flex flex-wrap gap-1">
                           {isHighest && (
-                            <span className="rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
-                              🏆 Maior Sobra
+                            <span className="inline-flex items-center gap-1 rounded bg-emerald-100 px-1.5 py-0.5 text-[10px] font-semibold text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300">
+                              <IconTrophy className="h-3 w-3" /> Maior Sobra
                             </span>
                           )}
                           {isSafest && (
-                            <span className="rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
-                              🛡️ Mais Seguro
+                            <span className="inline-flex items-center gap-1 rounded bg-indigo-100 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300">
+                              <IconShield className="h-3 w-3" /> Mais Seguro
                             </span>
                           )}
                         </div>
@@ -124,7 +126,7 @@ export default function PlanComparisonModal({ plansData, activeId, onSelectPlan,
                 {/* Fixos */}
                 <tr className="text-slate-500 dark:text-slate-400">
                   <td className="sticky left-0 bg-white py-2 pr-4 pl-3 dark:bg-slate-900">
-                    ↳ Gastos Fixos
+                    - Gastos Fixos
                   </td>
                   {metrics.map((m) => (
                     <td key={m.id} className="p-3 tabular-nums">
@@ -136,7 +138,7 @@ export default function PlanComparisonModal({ plansData, activeId, onSelectPlan,
                 {/* Dívidas */}
                 <tr className="text-slate-500 dark:text-slate-400">
                   <td className="sticky left-0 bg-white py-2 pr-4 pl-3 dark:bg-slate-900">
-                    ↳ Dívidas & Financiamentos
+                    - Dívidas & Financiamentos
                   </td>
                   {metrics.map((m) => (
                     <td key={m.id} className="p-3 tabular-nums">
@@ -210,7 +212,7 @@ export default function PlanComparisonModal({ plansData, activeId, onSelectPlan,
                 {/* Meses com Alerta de Falta de Saldo */}
                 <tr>
                   <td className="sticky left-0 bg-white py-2.5 pr-4 font-semibold text-slate-700 dark:bg-slate-900 dark:text-slate-300">
-                    Meses com Alerta de Saldo 🚨
+                    <span className="inline-flex items-center gap-1.5"><IconAlert className="h-4 w-4 text-amber-500" /> Meses com Alerta de Saldo</span>
                   </td>
                   {metrics.map((m) => (
                     <td key={m.id} className="p-3">

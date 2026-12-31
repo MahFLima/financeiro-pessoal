@@ -2,6 +2,8 @@
 import { useState } from "react";
 import { brl, daysInMonth, fmtDate } from "@/lib/finance.mjs";
 import AmountCell from "./AmountCell";
+import DeleteItemDialog from "./DeleteItemDialog";
+import { IconPencil, IconX, IconSparkles, IconWarning, IconMoney } from "@/components/ui/icons";
 
 export default function IncomeList({
   month,
@@ -16,11 +18,12 @@ export default function IncomeList({
   const [showForm, setShowForm] = useState(false);
   const [editingId, setEditingId] = useState(null);
   const [editForm, setEditForm] = useState({});
+  const [deleteTarget, setDeleteTarget] = useState(null);
   const [form, setForm] = useState({
     description: "",
     amount: "",
     date: "",
-    recurrence: "once", // 'once' | 'monthly'
+    recurrence: "once",
     note: "",
   });
 
@@ -45,339 +48,322 @@ export default function IncomeList({
     setShowForm(false);
   };
 
+  const total = incomes.reduce((s, o) => s + o.amount, 0);
+  const isVariable = (o) => o.note?.toLowerCase().includes("vari");
+
   const openEdit = (o) => {
-    setEditingId(o.itemId);
-    setEditForm({ description: o.description, note: o.note || "", day: String(o.day) });
+    setEditingId(o.key);
+    setEditForm({
+      description: o.description,
+      amount: String(o.amount),
+      day: String(o.day),
+      note: o.note || "",
+    });
   };
 
   const saveEdit = (o) => {
-    const day = Math.min(Math.max(1, parseInt(editForm.day, 10) || o.day), daysInMonth(month));
-    onEditItem(o.itemId, {
-      description: editForm.description.trim() || o.description,
-      note: editForm.note.trim() || undefined,
-      day,
-    });
+    if (onEditItem && editForm.description?.trim()) {
+      const amount = parseFloat(String(editForm.amount).replace(",", "."));
+      const day = parseInt(editForm.day, 10);
+      onEditItem(o, {
+        description: editForm.description.trim(),
+        amount: Number.isFinite(amount) && amount >= 0 ? amount : o.amount,
+        day: Number.isFinite(day) ? Math.min(Math.max(day, 1), 31) : o.day,
+        note: editForm.note.trim() || undefined,
+      });
+    }
     setEditingId(null);
   };
 
-  const [itemToDelete, setItemToDelete] = useState(null);
-
-  const confirmDelete = () => {
-    if (!itemToDelete) return;
-    onRemove(itemToDelete.itemId, month);
-    setItemToDelete(null);
-  };
-
-  const filteredIncomes = incomes.filter((i) => {
-    if (!search) return true;
-    return (
-      i.description.toLowerCase().includes(search.toLowerCase()) ||
-      (i.note && i.note.toLowerCase().includes(search.toLowerCase()))
-    );
-  });
-
-  const total = filteredIncomes.reduce((s, i) => s + i.amount, 0);
-
   return (
-    <section className="rounded-2xl border border-slate-200/80 bg-white/90 p-5 shadow-sm backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/90">
-      <div className="mb-4 flex flex-wrap items-center justify-between gap-2">
-        <div className="flex items-center gap-2">
-          <h2 className="text-base font-bold text-slate-900 dark:text-white">Entradas</h2>
-          <span className="rounded-full bg-emerald-50 px-2 py-0.5 text-xs font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
-            {brl(total)}
-          </span>
+    <div className="card overflow-hidden">
+      <div className="flex flex-col gap-3 border-b border-slate-200/60 px-4 py-4 dark:border-slate-800 sm:flex-row sm:items-start sm:justify-between sm:px-5">
+        <div>
+          <div className="flex items-center gap-2">
+            <span className="text-emerald-600 dark:text-emerald-400"><IconMoney className="h-5 w-5" /></span>
+            <h2 className="text-base font-bold tracking-tight">
+              Entradas / Receitas do Mês
+            </h2>
+            <span className="rounded-md bg-slate-100 px-2 py-0.5 text-xs font-semibold text-slate-600 dark:bg-slate-800 dark:text-slate-300 tabular-nums">
+              {incomes.length}
+            </span>
+          </div>
+          <p className="mt-1 text-xs text-slate-500 dark:text-slate-400">
+            Salários, reembolsos e outras entradas. Clique no valor para editar.
+          </p>
         </div>
-
-        <button
-          type="button"
-          onClick={() => setShowForm((v) => !v)}
-          className="inline-flex items-center gap-1.5 rounded-xl bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white shadow-xs transition-colors hover:bg-emerald-700"
-        >
-          {showForm ? "Fechar" : "+ Nova Entrada"}
-        </button>
+        <div className="flex items-center gap-2 flex-wrap">
+          {onGenerate13th && (
+            <button
+              type="button"
+              onClick={onGenerate13th}
+              className="rounded-xl border border-amber-200 bg-amber-50 px-3 py-2 text-xs font-semibold text-amber-700 hover:bg-amber-100 dark:border-amber-800/50 dark:bg-amber-950/30 dark:text-amber-300 dark:hover:bg-amber-900/50 transition-colors flex items-center gap-1.5"
+              title="Adicionar 1ª parcela em Novembro e 2ª em Dezembro"
+            >
+              <IconSparkles className="h-3.5 w-3.5" /> Adicionar 13º (Nov/Dez)
+            </button>
+          )}
+          <button
+            type="button"
+            onClick={() => setShowForm(!showForm)}
+            className="rounded-xl bg-teal-600 px-3 py-2 text-xs font-semibold text-white hover:bg-teal-700 dark:bg-teal-700 dark:hover:bg-teal-600 transition-colors shadow-xs"
+          >
+            {showForm ? "Fechar" : "+ Nova Receita"}
+          </button>
+        </div>
       </div>
 
-      {/* Busca rápida se houver mais de 3 itens */}
-      {incomes.length > 3 && (
-        <div className="mb-3">
-          <input
-            type="text"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-            placeholder="Buscar receita..."
-            className="w-full rounded-xl border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-800 placeholder-slate-400 transition-colors focus:border-emerald-500 focus:bg-white focus:outline-hidden dark:border-slate-800 dark:bg-slate-800/60 dark:text-slate-200"
-          />
-        </div>
-      )}
+      {/* Dica sobre o 13º */}
+      <div className="px-4 sm:px-5 py-2 bg-amber-50/50 dark:bg-amber-950/20 border-b border-amber-100 dark:border-amber-900/30 text-[11px] text-amber-700 dark:text-amber-400 flex items-start gap-2">
+        <IconWarning className="h-3.5 w-3.5 shrink-0 mt-0.5" />
+        <div>As parcelas do 13º salário são opcionais. Use o botão acima para adicioná-las ao plano. Ative apenas se fizer sentido no seu cenário (elas não são automáticas).</div>
+      </div>
 
-      {/* Formulário de Adição */}
+      {/* Formulário para Adicionar Receita */}
       {showForm && (
         <form
           onSubmit={submit}
-          className="mb-4 space-y-3 rounded-2xl border border-emerald-200/80 bg-emerald-50/40 p-4 shadow-inner dark:border-emerald-900/40 dark:bg-emerald-950/20"
+          className="grid gap-3 border-b border-slate-200/60 bg-slate-50/80 p-4 dark:border-slate-800 dark:bg-slate-900/40 sm:grid-cols-2 lg:grid-cols-6"
         >
-          <span className="text-xs font-bold uppercase tracking-wider text-emerald-800 dark:text-emerald-400">
-            Cadastrar Nova Receita
-          </span>
-
-          <div className="grid gap-2.5 sm:grid-cols-2">
-            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Descrição
-              <input
-                required
-                value={form.description}
-                onChange={(e) => setForm({ ...form, description: e.target.value })}
-                placeholder="Ex.: Freelance, Dividendos, Aluguel..."
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              />
-            </label>
-
-            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Valor (R$)
-              <input
-                required
-                type="number"
-                step="0.01"
-                min="0.01"
-                value={form.amount}
-                onChange={(e) => setForm({ ...form, amount: e.target.value })}
-                placeholder="0,00"
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              />
-            </label>
-
-            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Recorrência
-              <select
-                value={form.recurrence}
-                onChange={(e) => setForm({ ...form, recurrence: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              >
-                <option value="once">Somente neste mês</option>
-                <option value="monthly">Recorrente todo mês</option>
-              </select>
-            </label>
-
-            <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-              Data de Recebimento
-              <input
-                type="date"
-                value={date}
-                min={`${month}-01`}
-                max={`${month}-${String(daysInMonth(month)).padStart(2, "0")}`}
-                onChange={(e) => setForm({ ...form, date: e.target.value })}
-                className="mt-1 w-full rounded-xl border border-slate-300 bg-white px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-              />
-            </label>
-          </div>
-
-          <div className="flex justify-end gap-2 pt-2">
-            <button
-              type="button"
-              onClick={() => setShowForm(false)}
-              className="rounded-xl px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200/50 dark:text-slate-400 dark:hover:bg-slate-800"
+          <label className="block text-xs lg:col-span-2">
+            <span className="mb-1 block font-semibold">Descrição</span>
+            <input
+              className="field"
+              value={form.description}
+              onChange={(e) => setForm({ ...form, description: e.target.value })}
+              placeholder="Ex.: Salário extra, bônus, reembolso..."
+              required
+            />
+          </label>
+          <label className="block text-xs">
+            <span className="mb-1 block font-semibold">Valor (R$)</span>
+            <input
+              className="field"
+              type="number"
+              min="0"
+              step="0.01"
+              inputMode="decimal"
+              value={form.amount}
+              onChange={(e) => setForm({ ...form, amount: e.target.value })}
+              required
+            />
+          </label>
+          <label className="block text-xs">
+            <span className="mb-1 block font-semibold">Dia / Data</span>
+            <input
+              className="field"
+              type="date"
+              min={`${month}-01`}
+              max={`${month}-${daysInMonth(month)}`}
+              value={date}
+              onChange={(e) => setForm({ ...form, date: e.target.value })}
+            />
+          </label>
+          <label className="block text-xs">
+            <span className="mb-1 block font-semibold">Recorrência</span>
+            <select
+              className="field"
+              value={form.recurrence}
+              onChange={(e) => setForm({ ...form, recurrence: e.target.value })}
             >
-              Cancelar
-            </button>
+              <option value="once">Somente neste mês</option>
+              <option value="untilDec">Repetir até Dezembro</option>
+            </select>
+          </label>
+          <label className="block text-xs sm:col-span-2 lg:col-span-6">
+            <span className="mb-1 block font-semibold">Observação (opcional)</span>
+            <input
+              className="field"
+              value={form.note}
+              onChange={(e) => setForm({ ...form, note: e.target.value })}
+              placeholder="Ex.: valor variável — ajuste conforme necessário"
+            />
+          </label>
+          <div className="sm:col-span-2 lg:col-span-6">
             <button
               type="submit"
-              className="rounded-xl bg-emerald-600 px-4 py-1.5 text-xs font-semibold text-white shadow-xs hover:bg-emerald-700"
+              className="rounded-xl bg-teal-600 px-4 py-2 text-xs font-semibold text-white hover:bg-teal-700 transition-colors"
             >
-              Salvar Entrada
+              Adicionar Receita
             </button>
           </div>
         </form>
       )}
 
-      {/* Lista de Entradas */}
-      <ul className="divide-y divide-slate-100 dark:divide-slate-800/60">
-        {filteredIncomes.length === 0 && (
-          <li className="py-4 text-center text-xs text-slate-400 dark:text-slate-500">
-            Nenhuma receita encontrada neste mês.
-          </li>
+      {/* Barra de Busca (Pesquisa) */}
+      <div className="flex flex-col gap-2 border-b border-slate-200/60 bg-white/50 px-4 py-3 dark:border-slate-800 dark:bg-slate-900/20 sm:flex-row sm:items-center">
+        <input
+          className="field sm:max-w-xs"
+          placeholder="Buscar por nome ou observação..."
+          value={search}
+          onChange={(e) => setSearch(e.target.value)}
+        />
+        {search && (
+          <button
+            type="button"
+            onClick={() => setSearch("")}
+            className="self-start rounded-lg px-2 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800"
+          >
+            Limpar
+          </button>
         )}
-        {filteredIncomes.map((o) => (
-          <li key={o.key} className="rounded-xl">
-            <div className="group flex flex-wrap items-center gap-x-3 gap-y-1 rounded-xl px-2.5 py-2.5 transition-colors hover:bg-slate-50/90 dark:hover:bg-slate-800/50">
-              <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-lg bg-emerald-50 text-xs text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
-                💰
-              </span>
-
-              <span className="w-14 text-xs font-semibold tabular-nums text-slate-500 dark:text-slate-400">
-                dia {String(o.day).padStart(2, "0")}
-              </span>
-
-              <div className="min-w-0 flex-1">
-                <div className="flex items-center gap-1.5 truncate">
-                  <span className="truncate text-sm font-semibold text-slate-900 dark:text-slate-100">
-                    {o.description}
-                  </span>
-                  {o.recurring && (
-                    <span className="rounded-md bg-emerald-50 px-1.5 py-0.5 text-[10px] font-bold text-emerald-700 dark:bg-emerald-950/50 dark:text-emerald-400">
-                      recorrente
-                    </span>
-                  )}
-                </div>
-                {o.note && (
-                  <div className="text-[11px] text-slate-400 dark:text-slate-500">{o.note}</div>
-                )}
-              </div>
-
-              <AmountCell
-                occ={o}
-                onChange={onEditAmount}
-                className="text-emerald-700 dark:text-emerald-400 font-bold"
-              />
-
-              <div className="flex items-center gap-1">
-                {/* Botão Editar */}
-                <button
-                  type="button"
-                  onClick={() => openEdit(o)}
-                  title="Editar receita"
-                  className="rounded-lg p-1.5 text-slate-400 opacity-60 hover:opacity-100 group-hover:opacity-100 hover:bg-emerald-50 hover:text-emerald-600 dark:hover:bg-emerald-950/50 dark:hover:text-emerald-400 transition-all"
-                >
-                  ✎
-                </button>
-                {/* Botão Excluir */}
-                <button
-                  type="button"
-                  onClick={() => setItemToDelete(o)}
-                  title="Excluir receita"
-                  className="rounded-lg p-1.5 text-slate-400 opacity-60 hover:opacity-100 group-hover:opacity-100 hover:bg-rose-50 hover:text-rose-600 dark:hover:bg-rose-950/50 dark:hover:text-rose-400 transition-all font-bold"
-                >
-                  ✕
-                </button>
-              </div>
-            </div>
-
-            {/* Painel de Edição Inline */}
-            {editingId === o.itemId && (
-              <div className="mx-2 mb-3 rounded-xl border border-emerald-200/80 bg-emerald-50/60 p-3 dark:border-emerald-900/50 dark:bg-emerald-950/30">
-                <div className="mb-2 text-[11px] font-bold uppercase tracking-wider text-emerald-700 dark:text-emerald-400">
-                  Editar receita
-                </div>
-                <div className="grid gap-2 sm:grid-cols-3">
-                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300 sm:col-span-2">
-                    Descrição
-                    <input
-                      autoFocus
-                      value={editForm.description}
-                      onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                    />
-                  </label>
-                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300">
-                    Dia do mês
-                    <input
-                      type="number"
-                      min="1"
-                      max={daysInMonth(month)}
-                      value={editForm.day}
-                      onChange={(e) => setEditForm({ ...editForm, day: e.target.value })}
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                    />
-                  </label>
-                  <label className="text-xs font-medium text-slate-700 dark:text-slate-300 sm:col-span-3">
-                    Observação
-                    <input
-                      value={editForm.note}
-                      onChange={(e) => setEditForm({ ...editForm, note: e.target.value })}
-                      placeholder="Nota opcional..."
-                      className="mt-1 w-full rounded-lg border border-slate-300 bg-white px-2.5 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-800 dark:text-white"
-                    />
-                  </label>
-                </div>
-                <div className="mt-2.5 flex justify-end gap-2">
-                  <button
-                    type="button"
-                    onClick={() => setEditingId(null)}
-                    className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-600 hover:bg-slate-200/50 dark:text-slate-400 dark:hover:bg-slate-700"
-                  >
-                    Cancelar
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => saveEdit(o)}
-                    className="rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-700"
-                  >
-                    Salvar
-                  </button>
-                </div>
-              </div>
-            )}
-          </li>
-        ))}
-      </ul>
-
-      {/* Botão de 13º Salário */}
-      <div className="mt-4 border-t border-slate-100 pt-3 dark:border-slate-800">
-        <button
-          type="button"
-          onClick={onGenerate13th}
-          className="inline-flex items-center gap-1.5 text-xs font-semibold text-indigo-600 transition-colors hover:text-indigo-800 dark:text-indigo-400 dark:hover:text-indigo-300"
-        >
-          <span>✨</span>
-          <span>Gerar / recalcular 13º salário (parcelas de nov e dez)</span>
-        </button>
       </div>
 
-      {/* Modal de Confirmação de Exclusão de Entrada */}
-      {itemToDelete && (
-        <div
-          role="dialog"
-          aria-modal="true"
-          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/60 p-4 backdrop-blur-sm"
-          onClick={() => setItemToDelete(null)}
-        >
-          <div
-            className="w-full max-w-md rounded-2xl border border-slate-200 bg-white p-6 shadow-2xl dark:border-slate-800 dark:bg-slate-900"
-            onClick={(e) => e.stopPropagation()}
-          >
-            <div className="flex items-center gap-3">
-              <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-rose-100 text-rose-600 dark:bg-rose-950/60 dark:text-rose-400">
-                <svg className="h-6 w-6" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M19 7l-.867 12.142A2 2 0 0116.138 21H7.862a2 2 0 01-1.995-1.858L5 7m5 4v6m4-6v6m1-10V4a1 1 0 00-1-1h-4a1 1 0 00-1 1v3M4 7h16" />
-                </svg>
-              </div>
-              <div>
-                <h3 className="text-base font-bold text-slate-900 dark:text-white">
-                  Excluir Entrada?
-                </h3>
-                <p className="mt-0.5 text-xs text-slate-500 dark:text-slate-400">
-                  {itemToDelete.recurring ? "Entrada recorrente" : "Entrada pontual"}
-                </p>
-              </div>
-            </div>
+      {/* Tabela de Entradas */}
+      <div className="overflow-x-auto">
+        <table className="w-full min-w-[560px] text-sm">
+          <thead>
+            <tr className="border-b border-slate-200/60 bg-slate-50/80 text-left text-[11px] font-semibold uppercase tracking-wider text-slate-500 dark:border-slate-800 dark:bg-slate-900/60 dark:text-slate-400">
+              <th className="py-2.5 px-3">Descrição</th>
+              <th className="py-2.5 px-3">Dia</th>
+              <th className="py-2.5 px-3 text-right">Valor</th>
+              <th className="py-2.5 px-3 text-right">Ações</th>
+            </tr>
+          </thead>
+          <tbody className="divide-y divide-slate-100 dark:divide-slate-800/80">
+            {incomes
+              .filter((o) => {
+                if (!search.trim()) return true;
+                const q = search.toLowerCase();
+                return o.description.toLowerCase().includes(q) || (o.note || "").toLowerCase().includes(q);
+              })
+              .map((o) => {
+              if (editingId === o.key) {
+                return (
+                  <tr key={o.key} className="bg-teal-50/40 dark:bg-teal-950/10">
+                    <td className="py-3 px-3" colSpan={4}>
+                      <div className="grid gap-2 sm:grid-cols-2 lg:grid-cols-5">
+                        <label className="block text-xs lg:col-span-2">
+                          <span className="mb-0.5 block font-semibold text-slate-600 dark:text-slate-400">Descrição</span>
+                          <input
+                            className="field"
+                            value={editForm.description}
+                            onChange={(e) => setEditForm({ ...editForm, description: e.target.value })}
+                          />
+                        </label>
+                        <label className="block text-xs">
+                          <span className="mb-0.5 block font-semibold text-slate-600 dark:text-slate-400">Valor só deste mês (R$)</span>
+                          <input
+                            className="field"
+                            type="number"
+                            step="0.01"
+                            value={editForm.amount}
+                            onChange={(e) => setEditForm({ ...editForm, amount: e.target.value })}
+                          />
+                        </label>
+                        <label className="block text-xs">
+                          <span className="mb-0.5 block font-semibold text-slate-600 dark:text-slate-400">Dia</span>
+                          <input
+                            className="field"
+                            type="number"
+                            min="1"
+                            max="31"
+                            value={editForm.day}
+                            onChange={(e) => setEditForm({ ...editForm, day: e.target.value })}
+                          />
+                        </label>
+                        <label className="block text-xs lg:col-span-5">
+                          <span className="mb-0.5 block font-semibold text-slate-600 dark:text-slate-400">Observação</span>
+                          <input
+                            className="field"
+                            value={editForm.note}
+                            onChange={(e) => setEditForm({ ...editForm, note: e.target.value })}
+                          />
+                        </label>
+                      </div>
+                      <div className="mt-3 flex items-center gap-2">
+                        <button
+                          type="button"
+                          onClick={() => saveEdit(o)}
+                          className="rounded-lg bg-teal-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-700 transition-colors"
+                        >
+                          Salvar
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => setEditingId(null)}
+                          className="rounded-lg px-3 py-1.5 text-xs font-medium text-slate-500 hover:bg-slate-100 dark:hover:bg-slate-800 transition-colors"
+                        >
+                          Cancelar
+                        </button>
+                      </div>
+                    </td>
+                  </tr>
+                );
+              }
 
-            <div className="mt-4 rounded-xl border border-rose-100 bg-rose-50/60 p-3 text-xs leading-relaxed text-rose-900 dark:border-rose-950/40 dark:bg-rose-950/20 dark:text-rose-300">
-              Tem certeza que deseja excluir <strong>&ldquo;{itemToDelete.description}&rdquo;</strong> ({brl(itemToDelete.amount)})?
-              {itemToDelete.recurring && (
-                <span className="block mt-1 font-semibold text-rose-700 dark:text-rose-400">
-                  ⚠️ Por ser recorrente, esta entrada será removida de todos os meses do plano.
-                </span>
-              )}
-            </div>
+              return (
+                <tr key={o.key} className="group hover:bg-slate-50/80 dark:hover:bg-slate-800/30 transition-colors">
+                  <td className="py-3 px-3">
+                    <div className="flex items-center gap-2 flex-wrap">
+                      <span className="font-medium">{o.description}</span>
+                      {isVariable(o) && (
+                        <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 ring-1 ring-inset ring-amber-200/50 dark:ring-amber-800/50">
+                          variável
+                        </span>
+                      )}
+                    </div>
+                    {o.note && (
+                      <div className="mt-0.5 text-[11px] text-slate-500 dark:text-slate-400 leading-snug">
+                        {o.note}
+                      </div>
+                    )}
+                  </td>
+                  <td className="py-3 px-3 text-slate-500 dark:text-slate-400 tabular-nums whitespace-nowrap">
+                    {fmtDate(o.month, o.day)}
+                  </td>
+                  <td className="py-3 px-3 text-right">
+                    <AmountCell
+                      occ={o}
+                      onChange={onEditAmount}
+                      className="text-emerald-700 dark:text-emerald-400"
+                    />
+                  </td>
+                  <td className="py-3 px-3 text-right">
+                    <div className="flex items-center justify-end gap-1">
+                      {onEditItem && (
+                        <button
+                          type="button"
+                          onClick={() => openEdit(o)}
+                          title="Editar lançamento"
+                          aria-label="Editar lançamento"
+                          className="rounded-lg px-2 py-1 text-slate-500 hover:bg-slate-200/70 hover:text-slate-900 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
+                        >
+                          <IconPencil className="h-3.5 w-3.5" />
+                        </button>
+                      )}
+                      <button
+                        type="button"
+                        onClick={() => setDeleteTarget(o)}
+                        title="Remover lançamento"
+                        aria-label="Remover lançamento"
+                        className="rounded-lg px-2 py-1 text-slate-500 hover:bg-rose-100 hover:text-rose-600 dark:text-slate-400 dark:hover:bg-rose-950/40 dark:hover:text-rose-400 transition-colors"
+                      >
+                        <IconX className="h-3.5 w-3.5" />
+                      </button>
+                    </div>
+                  </td>
+                </tr>
+              );
+            })}
+          </tbody>
+          <tfoot>
+            <tr className="border-t-2 border-slate-200/80 bg-slate-50/50 dark:border-slate-700 dark:bg-slate-900/30">
+              <td className="py-3 px-3 font-semibold" colSpan={2}>
+                Total de Entradas
+              </td>
+              <td className="py-3 px-3 text-right font-bold tabular-nums text-emerald-700 dark:text-emerald-400">
+                {brl(total)}
+              </td>
+              <td></td>
+            </tr>
+          </tfoot>
+        </table>
+      </div>
 
-            <div className="mt-6 flex items-center justify-end gap-2.5">
-              <button
-                type="button"
-                onClick={() => setItemToDelete(null)}
-                className="rounded-xl border border-slate-200 bg-white px-4 py-2 text-xs font-semibold text-slate-700 shadow-xs hover:bg-slate-50 dark:border-slate-700 dark:bg-slate-800 dark:text-slate-200 dark:hover:bg-slate-700"
-              >
-                Cancelar
-              </button>
-              <button
-                type="button"
-                onClick={confirmDelete}
-                className="rounded-xl bg-rose-600 px-4 py-2 text-xs font-semibold text-white shadow-xs hover:bg-rose-700"
-              >
-                Confirmar Exclusão
-              </button>
-            </div>
-          </div>
-        </div>
+      {deleteTarget && (
+        <DeleteItemDialog occ={deleteTarget} onRemove={onRemove} onClose={() => setDeleteTarget(null)} />
       )}
-    </section>
+    </div>
   );
 }

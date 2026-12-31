@@ -10,7 +10,7 @@ function getSecret() {
   return new TextEncoder().encode(secret);
 }
 
-export async function middleware(req) {
+export async function proxy(req) {
   const { pathname } = req.nextUrl;
 
   // Rotas públicas que nunca devem ser bloqueadas
