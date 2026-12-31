@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { IconEye, IconEyeOff, IconWarning, IconSpinner } from "@/components/ui/icons";
 
@@ -12,6 +12,14 @@ export default function RegisterPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [closed, setClosed] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth/register", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => setClosed(d.open === false))
+      .catch(() => {});
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -68,6 +76,11 @@ export default function RegisterPage() {
 
         {/* Card do Formulário */}
         <div className="rounded-3xl border border-slate-200/80 bg-white/90 p-8 shadow-2xl shadow-slate-200/50 backdrop-blur-md dark:border-slate-800 dark:bg-slate-900/90 dark:shadow-none">
+          {closed ? (
+            <p className="text-center text-sm text-slate-600 dark:text-slate-300">
+              O cadastro está encerrado: este sistema já tem uma conta.
+            </p>
+          ) : (
           <form className="space-y-4" onSubmit={handleSubmit}>
             {error && (
               <div className="flex items-center gap-2 rounded-xl border border-red-200 bg-red-50/90 p-3.5 text-xs font-semibold text-red-700 dark:border-red-900/50 dark:bg-red-950/40 dark:text-red-400">
@@ -188,6 +201,7 @@ export default function RegisterPage() {
               )}
             </button>
           </form>
+          )}
 
           {/* Rodapé do Card */}
           <div className="mt-6 border-t border-slate-200/80 pt-5 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">

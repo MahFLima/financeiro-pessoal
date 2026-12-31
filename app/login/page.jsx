@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { IconEye, IconEyeOff, IconWarning, IconSpinner } from "@/components/ui/icons";
 
@@ -10,6 +10,14 @@ export default function LoginPage() {
   const [showPassword, setShowPassword] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [canRegister, setCanRegister] = useState(false);
+
+  useEffect(() => {
+    fetch("/api/auth/register", { cache: "no-store" })
+      .then((r) => r.json())
+      .then((d) => setCanRegister(d.open === true))
+      .catch(() => {});
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -133,7 +141,7 @@ export default function LoginPage() {
           </form>
 
           {/* Rodapé do Card */}
-          <div className="mt-6 border-t border-slate-200/80 pt-5 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
+          {canRegister && <div className="mt-6 border-t border-slate-200/80 pt-5 text-center text-xs text-slate-500 dark:border-slate-800 dark:text-slate-400">
             Não tem uma conta?{" "}
             <Link
               href="/register"
@@ -141,7 +149,7 @@ export default function LoginPage() {
             >
               Criar conta grátis
             </Link>
-          </div>
+          </div>}
         </div>
       </div>
     </div>

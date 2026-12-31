@@ -1,5 +1,5 @@
 "use client";
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   addCustomExpense,
   addCustomIncome,
@@ -21,6 +21,7 @@ import {
   removeTransfer,
   renamePlan,
   reopenMonth,
+  restoreRemoved,
   simulateCashflow,
   summarize,
   togglePaid,
@@ -28,6 +29,7 @@ import {
   updatePlanSalary,
   updateReserveBucket,
 } from "@/lib/finance.mjs";
+import { createPlanSaver } from "@/lib/plan-saver.mjs";
 import PlanTabs from "./PlanTabs";
 import CashSummary from "./CashSummary";
 import ReserveBuckets from "./ReserveBuckets";
@@ -38,21 +40,24 @@ import YearOverview from "./YearOverview";
 import PlanComparisonModal from "./PlanComparisonModal";
 import TransferModal from "./TransferModal";
 import EditSalaryModal from "./EditSalaryModal";
+import ConflictDialog from "./ConflictDialog";
 import { IconAlert, IconBell, IconChart, IconCheck, IconDownload, IconLogout, IconMoon, IconPencil, IconSpinner, IconSun, IconUpload, IconWarning } from "@/components/ui/icons";
 
 async function api(url, opts) {
   const r = await fetch(url, { headers: { "Content-Type": "application/json" }, cache: "no-store", ...opts });
   const body = await r.json().catch(() => ({}));
-  if (!r.ok) throw new Error(body.error || `Erro ${r.status}`);
+  if (!r.ok) throw Object.assign(new Error(body.error || `Erro ${r.status}`), { status: r.status, body });
   return body;
 }
+
+const UNDO_MS = 10000;
 
 export default function Dashboard() {
   const [plans, setPlans] = useState([]);
   const [activeId, setActiveId] = useState(null);
   const [plan, setPlan] = useState(null);
   const [month, setMonth] = useState(null);
-  const [status, setStatus] = useState("idle"); // idle | saving | saved | error
+  const [status, setStatus] = useState("idle"); // idle | saving | saved | error | conflict
   const [error, setError] = useState("");
   const [isDark, setIsDark] = useState(false);
   const [toast, setToast] = useState(null);
@@ -63,9 +68,10 @@ export default function Dashboard() {
   const [allPlansData, setAllPlansData] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
 
-  const planRef = useRef(null);
-  const timer = useRef(null);
-  const dirty = useRef(false);
+  const [conflict, setConflict] = useState(null); // versão do servidor, quando o plano mudou em outro lugar
+  const [undo, setUndo] = useState(null); // { planId, before, id, label }
+  const toastTimer = useRef(null);
+  const undoTimer = useRef(null);
   const fileInputRef = useRef(null);
 
   /* ---- inicialização do tema dark ---- */
@@ -88,7 +94,25 @@ export default function Dashboard() {
 
   const showToast = (msg) => {
     setToast(msg);
-    setTimeout(() => setToast(null), 3500);
+    clearTimeout(toastTimer.current);
+    toastTimer.current = setTimeout(() => setToast(null), 3500);
+  };
+
+  /* ---- desfazer exclusões ---- */
+  const removeWithUndo = (next, id, label) => {
+    setUndo({ planId: plan.id, before: plan, id, label });
+    clearTimeout(undoTimer.current);
+    undoTimer.current = setTimeout(() => setUndo(null), UNDO_MS);
+    setToast(null);
+    commit(next);
+  };
+
+  const handleUndo = () => {
+    clearTimeout(undoTimer.current);
+    setUndo(null);
+    if (!undo || !plan || plan.id !== undo.planId) return;
+    commit(restoreRemoved(plan, undo.before, undo.id));
+    showToast("Exclusão desfeita.");
   };
 
   /* ---- usuário autenticado e logout ---- */
@@ -99,6 +123,10 @@ export default function Dashboard() {
   }, []);
 
   const handleLogout = async () => {
+    if (!(await saver.flush())) {
+      if (!confirm("Há alterações que não foram salvas. Sair mesmo assim e perdê-las?")) return;
+      saver.discard();
+    }
     try {
       await fetch("/api/auth/logout", { method: "POST" });
     } finally {
@@ -106,34 +134,44 @@ export default function Dashboard() {
     }
   };
 
-  /* ---- persistência (debounce + flush ao trocar de plano) ---- */
-  const flush = useCallback(async () => {
-    clearTimeout(timer.current);
-    if (!dirty.current || !planRef.current) return;
-    dirty.current = false;
-    const snapshot = planRef.current;
-    setStatus("saving");
-    try {
-      await api(`/api/plans/${snapshot.id}`, { method: "PUT", body: JSON.stringify(snapshot) });
-      if (!dirty.current) setStatus("saved");
-    } catch (e) {
-      dirty.current = true;
-      setStatus("error");
-      setError(e.message);
-    }
-  }, []);
-
-  const commit = useCallback(
-    (next) => {
-      planRef.current = next;
-      setPlan(next);
-      dirty.current = true;
-      setStatus("saving");
-      clearTimeout(timer.current);
-      timer.current = setTimeout(flush, 350);
-    },
-    [flush]
+  /* ---- persistência (ver lib/plan-saver.mjs) ---- */
+  const [saver] = useState(() =>
+    createPlanSaver({
+      save: (p) => api(`/api/plans/${p.id}`, { method: "PUT", body: JSON.stringify(p) }),
+      onStatus: (s, message, willRetry) => {
+        setStatus(s);
+        if (s === "error") setError(willRetry ? "Não salvo. Tentando de novo..." : `Não salvo: ${message}`);
+      },
+      onConflict: setConflict,
+    })
   );
+
+  const commit = (next) => {
+    setPlan(next);
+    saver.update(next);
+  };
+
+  // Trocar de plano com alterações pendentes faria com que elas se perdessem
+  const ensureSaved = async () => {
+    if (await saver.flush()) return true;
+    showToast("Suas últimas alterações ainda não foram salvas. Tente de novo em instantes.");
+    return false;
+  };
+
+  const keepMine = async () => {
+    setConflict(null);
+    if (await saver.keepMine()) showToast("Sua versão foi salva.");
+  };
+
+  const useServerVersion = () => {
+    const server = saver.useServer();
+    setConflict(null);
+    setUndo(null);
+    if (!server) return;
+    setPlan(server);
+    setStatus("idle");
+    showToast("Versão mais nova carregada.");
+  };
 
   /* ---- carga inicial ---- */
   useEffect(() => {
@@ -158,8 +196,8 @@ export default function Dashboard() {
     api(`/api/plans/${activeId}`)
       .then(({ plan: p }) => {
         if (cancelled) return;
-        planRef.current = p;
-        dirty.current = false;
+        saver.load(p);
+        setUndo(null);
         setPlan(p);
         setStatus("idle");
         const list = monthList(p.startMonth, p.monthsCount);
@@ -177,29 +215,28 @@ export default function Dashboard() {
     return () => {
       cancelled = true;
     };
-  }, [activeId]);
+  }, [activeId, saver]);
 
   useEffect(() => {
     const warn = (e) => {
-      if (dirty.current) {
+      if (saver.hasPending()) {
         e.preventDefault();
         e.returnValue = "";
       }
     };
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
-  }, []);
+  }, [saver]);
 
   /* ---- ações de planos ---- */
   const selectPlan = async (id) => {
-    if (id === activeId) return;
-    await flush();
+    if (id === activeId || !(await ensureSaved())) return;
     setPlan(null);
     setActiveId(id);
   };
 
   const createPlan = async ({ name, copyFrom, gross, net }) => {
-    await flush();
+    if (!(await ensureSaved())) return;
     try {
       const d = await api("/api/plans", {
         method: "POST",
@@ -216,15 +253,14 @@ export default function Dashboard() {
   };
 
   const deletePlan = async (id) => {
-    clearTimeout(timer.current);
-    if (id === activeId) {
-      dirty.current = false;
-      planRef.current = null;
-    }
     try {
+      // Espera envios em andamento, para não chegarem depois da exclusão
+      if (id === activeId) await saver.flush();
       const d = await api(`/api/plans/${id}`, { method: "DELETE" });
       setPlans(d.plans);
       if (id === activeId) {
+        saver.discard();
+        setConflict(null);
         setPlan(null);
         setActiveId(d.plans[0]?.id ?? null);
       }
@@ -246,7 +282,8 @@ export default function Dashboard() {
         const updated = renamePlan(target, { name: trimmed });
         await api(`/api/plans/${id}`, { method: "PUT", body: JSON.stringify(updated) });
       } catch (e) {
-        console.error(e);
+        showToast(`Não foi possível renomear: ${e.message}`);
+        return;
       }
     }
     setPlans((prev) => prev.map((p) => (p.id === id ? { ...p, name: trimmed } : p)));
@@ -265,12 +302,12 @@ export default function Dashboard() {
 
   const handleRemoveItem = (id, scope) => {
     if (!plan || !month) return;
-    commit(removeItem(plan, id, month, scope));
-    showToast("Lançamento excluído com sucesso!");
+    removeWithUndo(removeItem(plan, id, month, scope), id, "Lançamento excluído.");
   };
 
   /* ---- comparativo de planos ---- */
   const openComparison = async () => {
+    if (!(await ensureSaved())) return;
     try {
       const fullPlans = await Promise.all(
         plans.map(async (p) => {
@@ -327,6 +364,7 @@ export default function Dashboard() {
     const file = e.target.files?.[0];
     if (!file) return;
     try {
+      if (!(await ensureSaved())) return;
       const text = await file.text();
       const imported = JSON.parse(text);
       if (!imported.incomes || !imported.expenses) {
@@ -338,7 +376,7 @@ export default function Dashboard() {
         body: JSON.stringify({ name: `${imported.name || "Plano"} (Importado)` }),
       });
       // Sobrescrever o conteúdo do plano criado com o importado
-      const targetPlan = { ...imported, id: d.plan.id, name: d.plan.name };
+      const targetPlan = { ...imported, id: d.plan.id, name: d.plan.name, rev: d.plan.rev ?? 0 };
       await api(`/api/plans/${d.plan.id}`, { method: "PUT", body: JSON.stringify(targetPlan) });
       setPlans(d.plans);
       setActiveId(d.plan.id);
@@ -383,9 +421,7 @@ export default function Dashboard() {
   };
 
   const handleRemoveTransfer = (transferId) => {
-    const next = removeTransfer(plan, transferId);
-    commit(next);
-    showToast("Movimentação cancelada.");
+    removeWithUndo(removeTransfer(plan, transferId), transferId, "Movimentação cancelada.");
   };
 
   /* ---- caixinhas de reserva ---- */
@@ -403,8 +439,11 @@ export default function Dashboard() {
 
   const handleDeleteBucket = (id) => {
     if (!plan) return;
-    commit(deleteReserveBucket(plan, id));
-    showToast("Caixinha excluída. Saldo retornado para a Reserva Principal.");
+    removeWithUndo(
+      deleteReserveBucket(plan, id),
+      id,
+      "Caixinha excluída. Saldo retornado para a Reserva Principal."
+    );
   };
 
   /* ---- salário por plano ---- */
@@ -466,18 +505,46 @@ export default function Dashboard() {
   const statusBadge = {
     idle: null,
     saving: <span className="inline-flex items-center gap-1 text-xs text-amber-600 dark:text-amber-400"><IconSpinner className="h-3.5 w-3.5" /> Salvando...</span>,
-    saved: <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400"><IconCheck className="h-3.5 w-3.5" /> Salvo localmente</span>,
-    error: <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 dark:text-red-400"><IconWarning className="h-3.5 w-3.5" /> {error}</span>,
+    saved: <span className="inline-flex items-center gap-1 text-xs text-emerald-600 dark:text-emerald-400"><IconCheck className="h-3.5 w-3.5" /> Salvo</span>,
+    error: (
+      <span className="inline-flex items-center gap-1 text-xs font-semibold text-red-600 dark:text-red-400">
+        <IconWarning className="h-3.5 w-3.5" /> {error}
+        {saver.hasPending() && (
+          <button type="button" onClick={() => saver.flush()} className="ml-1 underline">
+            Salvar agora
+          </button>
+        )}
+      </span>
+    ),
+    conflict: <span className="inline-flex items-center gap-1 text-xs font-semibold text-amber-600 dark:text-amber-400"><IconWarning className="h-3.5 w-3.5" /> Não salvo: escolha uma versão</span>,
   }[status];
 
   return (
     <main className="mx-auto max-w-6xl space-y-6 px-4 py-8">
-      {/* Toast Flutuante */}
-      {toast && (
-        <div className="fixed bottom-5 right-5 z-50 flex items-center gap-2 rounded-2xl border border-indigo-200/80 bg-white/95 px-4 py-3 text-xs font-semibold text-slate-800 shadow-2xl backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95 dark:text-white animate-in slide-in-from-bottom-2">
-          <IconBell className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
-          <span>{toast}</span>
-        </div>
+      {/* Avisos flutuantes (acima dos modais) */}
+      <div className="fixed bottom-5 right-5 z-[70] flex flex-col items-end gap-2" aria-live="polite">
+        {undo && (
+          <div className="flex items-center gap-3 rounded-2xl border border-slate-700 bg-slate-900 px-4 py-3 text-xs font-semibold text-white shadow-2xl dark:border-slate-600 dark:bg-slate-800">
+            <span>{undo.label}</span>
+            <button
+              type="button"
+              onClick={handleUndo}
+              className="rounded-lg bg-white/15 px-2.5 py-1 font-bold hover:bg-white/25 transition-colors"
+            >
+              Desfazer
+            </button>
+          </div>
+        )}
+        {toast && (
+          <div className="flex items-center gap-2 rounded-2xl border border-indigo-200/80 bg-white/95 px-4 py-3 text-xs font-semibold text-slate-800 shadow-2xl backdrop-blur-md dark:border-slate-700 dark:bg-slate-900/95 dark:text-white animate-in slide-in-from-bottom-2">
+            <IconBell className="h-4 w-4 text-indigo-600 dark:text-indigo-400" />
+            <span>{toast}</span>
+          </div>
+        )}
+      </div>
+
+      {conflict && plan && (
+        <ConflictDialog planName={plan.name} onKeepMine={keepMine} onUseServer={useServerVersion} />
       )}
 
       {/* Modal de Comparação de Cenários */}

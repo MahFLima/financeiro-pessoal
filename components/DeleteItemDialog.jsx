@@ -38,7 +38,7 @@ export default function DeleteItemDialog({ occ, onRemove, onClose }) {
               {` (${fmtDate(occ.month, occ.day)}, ${brl(occ.amount)})`}
             </p>
             <p className="mt-2 text-xs leading-relaxed text-slate-500 dark:text-slate-400">
-              {repeats && "Escolha como deseja remover. "}Esta ação não pode ser desfeita.
+              {repeats && "Escolha como deseja remover. "}Você poderá desfazer por 10 segundos.
             </p>
           </div>
         </div>

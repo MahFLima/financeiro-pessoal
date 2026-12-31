@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { deletePlan, listPlans, readPlan, writePlan } from "@/lib/storage.mjs";
+import { deletePlan, listPlans, readPlan, savePlan } from "@/lib/storage.mjs";
 import { getSessionUser } from "@/lib/auth.mjs";
 
 export const dynamic = "force-dynamic";
@@ -9,7 +9,7 @@ function statusFromError(e, fallback = 400) {
   if (msg.includes("Não autorizado")) return 401;
   if (msg.includes("não encontrado")) return 404;
   if (msg.includes("não pode ser excluído")) return 403;
-  if (msg.includes("inválido") || msg.includes("divergente")) return 400;
+  if (msg.includes("inválid") || msg.includes("divergente")) return 400;
   if (msg.includes("JWT_SECRET")) return 500;
   return fallback;
 }
@@ -46,10 +46,15 @@ export async function PUT(req, { params }) {
     if (!(await readPlan(user.id, id))) {
       return NextResponse.json({ error: "Plano não encontrado" }, { status: 404 });
     }
-    await writePlan(user.id, body);
-    return NextResponse.json({ ok: true });
+    const rev = await savePlan(user.id, body);
+    if (rev === null) {
+      const plan = await readPlan(user.id, id);
+      if (!plan) return NextResponse.json({ error: "Plano não encontrado" }, { status: 404 });
+      return NextResponse.json({ error: "O plano foi alterado em outro lugar.", plan }, { status: 409 });
+    }
+    return NextResponse.json({ ok: true, rev });
   } catch (e) {
-    return NextResponse.json({ error: e.message || "Erro ao salvar plano." }, { status: statusFromError(e) });
+    return NextResponse.json({ error: e.message || "Erro ao salvar plano." }, { status: statusFromError(e, 500) });
   }
 }
 

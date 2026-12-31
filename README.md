@@ -1,11 +1,11 @@
 ﻿# Financeiro Pessoal
 
 Sistema de planejamento financeiro pessoal com **cenários (Plano A, B, C…)**, feito em Next.js (App Router) + Tailwind CSS.
-Cada usuário tem login próprio e seus planos são persistidos em banco (SQLite/libSQL via `@libsql/client`).
+O app é para uma única pessoa: o cadastro só fica aberto enquanto não existe nenhuma conta. Os planos são persistidos em banco (SQLite/libSQL via `@libsql/client`).
 
 ## Como rodar
 
-Requisitos: Node.js 18.17+.
+Requisitos: Node.js 20.9+.
 
 1. Crie um arquivo `.env` (ou `.env.local`) com um segredo JWT forte (obrigatório):
 
@@ -20,7 +20,7 @@ npm install
 npm run dev        # http://localhost:3000
 ```
 
-Produção local: `npm run build && npm start`.
+Produção local: `npm run build && npm start`. Testes: `npm test`.
 
 > **Importante:** `JWT_SECRET` é obrigatório em desenvolvimento e produção. Sem ele, a autenticação falha de forma segura (não há segredo padrão). Ao trocar o segredo, sessões anteriores deixam de valer.
 
@@ -55,6 +55,7 @@ components/
   IncomeList.jsx, ExpenseList.jsx, AmountCell.jsx, YearOverview.jsx
 lib/
   finance.mjs                 lógica de cálculo e simulação (pura)
+  plan-saver.mjs              fila de salvamento (novas tentativas e conflito entre abas)
   seed.mjs                    dados iniciais dos planos
   storage.mjs                 regras de acesso a planos por usuário
   db.mjs                      persistência em SQLite/libSQL
@@ -66,4 +67,5 @@ data/                         banco local (quando usa file:), seeds JSON
 ## Premissas e Configurações
 
 - **Saldo inicial**: configure o seu saldo real em "Saldo em conta no início do plano".
-- **Salvamento automático**: ~0,35 s após cada alteração; o status aparece no topo da página.
+- **Salvamento automático**: ~0,35 s após cada alteração; o status aparece no topo da página. Se falhar, o app tenta de novo; se o plano mudou em outra aba ou aparelho, pergunta qual versão manter.
+- **Desfazer**: exclusões de lançamentos, caixinhas e movimentações podem ser desfeitas por 10 segundos.

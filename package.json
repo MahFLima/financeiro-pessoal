@@ -6,6 +6,7 @@
     "dev": "next dev",
     "build": "next build",
     "start": "next start",
+    "test": "node --test",
     "seed": "node scripts/gen-seed.mjs"
   },
   "dependencies": {

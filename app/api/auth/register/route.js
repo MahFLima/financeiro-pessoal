@@ -1,12 +1,25 @@
 import { NextResponse } from "next/server";
-import { createUser, ensureUserSeeds, findUserByEmail } from "@/lib/db.mjs";
+import { createFirstUser, ensureUserSeeds, isRegistrationOpen } from "@/lib/db.mjs";
 import { AUTH_COOKIE_NAME, hashPassword, signToken } from "@/lib/auth.mjs";
 import crypto from "crypto";
 
 export const dynamic = "force-dynamic";
 
+const closed = () =>
+  NextResponse.json({ error: "O cadastro está encerrado: este sistema já tem uma conta." }, { status: 403 });
+
+// Informa às telas de login e cadastro se ainda é possível criar conta
+export async function GET() {
+  try {
+    return NextResponse.json({ open: await isRegistrationOpen() });
+  } catch {
+    return NextResponse.json({ error: "Erro ao consultar o cadastro." }, { status: 500 });
+  }
+}
+
 export async function POST(req) {
   try {
+    if (!(await isRegistrationOpen())) return closed();
     const body = await req.json().catch(() => ({}));
     const { name, email, password } = body;
 
@@ -32,23 +45,17 @@ export async function POST(req) {
     }
 
     const cleanEmail = email.trim().toLowerCase();
-    const existing = await findUserByEmail(cleanEmail);
-    if (existing) {
-      return NextResponse.json(
-        { error: "Já existe uma conta com este e-mail." },
-        { status: 409 }
-      );
-    }
-
     const passwordHash = await hashPassword(password);
     const userId = "usr_" + crypto.randomUUID().replace(/-/g, "").slice(0, 16);
 
-    const user = await createUser({
+    const user = await createFirstUser({
       id: userId,
       name: name.trim(),
       email: cleanEmail,
       passwordHash,
     });
+
+    if (!user) return closed();
 
     // Cria os planos iniciais padrão (A, B, C) para este novo usuário
     await ensureUserSeeds(user.id);
