@@ -5,7 +5,7 @@ import { IconX } from "@/components/ui/icons";
 // Confirmação de exclusão de uma ocorrência (receita ou despesa).
 // onRemove(itemId, scope): scope = "single" (só este mês) | "forward" (este e os próximos).
 export default function DeleteItemDialog({ occ, onRemove, onClose }) {
-  const repeats = occ.recurring || occ.installments > 1;
+  const repeats = occ.repeats || occ.installments > 1;
   const remove = (scope) => {
     onRemove(occ.itemId, scope);
     onClose();

@@ -1,6 +1,7 @@
 import { NextResponse } from "next/server";
 import { deletePlan, listPlans, readPlan, savePlan } from "@/lib/storage.mjs";
 import { getSessionUser } from "@/lib/auth.mjs";
+import { schemaOf } from "@/lib/plan-schema.mjs";
 
 export const dynamic = "force-dynamic";
 
@@ -43,8 +44,11 @@ export async function PUT(req, { params }) {
     if (!Array.isArray(body.incomes) || !Array.isArray(body.expenses)) {
       return NextResponse.json({ error: "incomes e expenses devem ser listas" }, { status: 400 });
     }
-    if (!(await readPlan(user.id, id))) {
-      return NextResponse.json({ error: "Plano não encontrado" }, { status: 404 });
+    const stored = await readPlan(user.id, id);
+    if (!stored) return NextResponse.json({ error: "Plano não encontrado" }, { status: 404 });
+    if (schemaOf(body) < schemaOf(stored)) {
+      // Aba aberta antes de uma atualização do app: gravar desfaria a conversão do plano
+      return NextResponse.json({ error: "esta aba está desatualizada. Recarregue a página." }, { status: 400 });
     }
     const rev = await savePlan(user.id, body);
     if (rev === null) {

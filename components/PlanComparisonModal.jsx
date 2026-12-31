@@ -1,14 +1,17 @@
 "use client";
 import { useMemo } from "react";
-import { brl, calculatePlanMetrics } from "@/lib/finance.mjs";
+import { brl, calculatePlanMetrics, monthLabel } from "@/lib/finance.mjs";
 import { IconX, IconTrophy, IconShield, IconAlert } from "@/components/ui/icons";
 
 export default function PlanComparisonModal({ plansData, activeId, onSelectPlan, onClose }) {
   // plansData é um array de objetos de planos completos [{ id, name, focus, ... }]
+  // Compara só os meses que todos têm: a partir do início do plano mais recente
+  const from = (plansData || []).map((p) => p.startMonth).sort().at(-1);
   const metrics = useMemo(() => {
     if (!Array.isArray(plansData)) return [];
-    return plansData.map((p) => calculatePlanMetrics(p)).filter(Boolean);
-  }, [plansData]);
+    return plansData.map((p) => calculatePlanMetrics(p, from)).filter(Boolean);
+  }, [plansData, from]);
+  const count = metrics[0]?.monthsCount ?? 0;
 
   // Identificar destaques
   const highestSurplusId = useMemo(() => {
@@ -30,7 +33,7 @@ export default function PlanComparisonModal({ plansData, activeId, onSelectPlan,
               Comparativo de Cenários (Planos)
             </h2>
             <p className="text-xs text-slate-500 dark:text-slate-400">
-              Compare a projeção de 14 meses (nov/2026 a dez/2027) entre todos os seus planos.
+              {count > 0 && `Compare ${count} meses, a partir de ${monthLabel(from)}, entre todos os seus planos.`}
             </p>
           </div>
           <button
@@ -53,7 +56,7 @@ export default function PlanComparisonModal({ plansData, activeId, onSelectPlan,
               <thead>
                 <tr>
                   <th className="sticky left-0 bg-white py-3 pr-4 text-xs font-bold uppercase tracking-wider text-slate-400 dark:bg-slate-900 dark:text-slate-500">
-                    Métrica (14 meses)
+                    Métrica ({count} meses)
                   </th>
                   {metrics.map((m) => {
                     const isActive = m.id === activeId;

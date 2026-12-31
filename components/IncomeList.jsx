@@ -114,10 +114,10 @@ export default function IncomeList({
       </div>
 
       {/* Dica sobre o 13º */}
-      <div className="px-4 sm:px-5 py-2 bg-amber-50/50 dark:bg-amber-950/20 border-b border-amber-100 dark:border-amber-900/30 text-[11px] text-amber-700 dark:text-amber-400 flex items-start gap-2">
+      {onGenerate13th && <div className="px-4 sm:px-5 py-2 bg-amber-50/50 dark:bg-amber-950/20 border-b border-amber-100 dark:border-amber-900/30 text-[11px] text-amber-700 dark:text-amber-400 flex items-start gap-2">
         <IconWarning className="h-3.5 w-3.5 shrink-0 mt-0.5" />
         <div>As parcelas do 13º salário são opcionais. Use o botão acima para adicioná-las ao plano. Ative apenas se fizer sentido no seu cenário (elas não são automáticas).</div>
-      </div>
+      </div>}
 
       {/* Formulário para Adicionar Receita */}
       {showForm && (
@@ -167,7 +167,8 @@ export default function IncomeList({
               onChange={(e) => setForm({ ...form, recurrence: e.target.value })}
             >
               <option value="once">Somente neste mês</option>
-              <option value="untilDec">Repetir até Dezembro</option>
+              <option value="monthly">Todo mês</option>
+              <option value="untilDec">Todo mês, até Dezembro</option>
             </select>
           </label>
           <label className="block text-xs sm:col-span-2 lg:col-span-6">
@@ -297,6 +298,11 @@ export default function IncomeList({
                   <td className="py-3 px-3">
                     <div className="flex items-center gap-2 flex-wrap">
                       <span className="font-medium">{o.description}</span>
+                      {o.rule === "salario" && (
+                        <span className="rounded-md bg-indigo-50 px-1.5 py-0.5 text-[10px] font-semibold text-indigo-700 ring-1 ring-inset ring-indigo-200/50 dark:bg-indigo-950/40 dark:text-indigo-300 dark:ring-indigo-800/50">
+                          salário
+                        </span>
+                      )}
                       {isVariable(o) && (
                         <span className="inline-flex items-center gap-1 rounded-md bg-amber-50 px-1.5 py-0.5 text-[10px] font-semibold text-amber-700 dark:bg-amber-950/40 dark:text-amber-300 ring-1 ring-inset ring-amber-200/50 dark:ring-amber-800/50">
                           variável

@@ -1,6 +1,7 @@
 "use client";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
+  add13th,
   addCustomExpense,
   addCustomIncome,
   addReserveBucket,
@@ -9,27 +10,31 @@ import {
   brl,
   calculateReserveProgress,
   closeMonth,
+  currentMonth,
   deleteReserveBucket,
   getClosedMonthData,
+  has13th,
   isMonthClosed,
   markAllOverduePaid,
   monthData,
   monthLabel,
   monthList,
-  regenerate13th,
   removeItem,
+  removeSalaryStep,
   removeTransfer,
   renamePlan,
   reopenMonth,
   restoreRemoved,
+  salaryAt,
+  setSalary,
   simulateCashflow,
   summarize,
   togglePaid,
   updateItem,
-  updatePlanSalary,
   updateReserveBucket,
 } from "@/lib/finance.mjs";
 import { createPlanSaver } from "@/lib/plan-saver.mjs";
+import { markAsSalary, migratePlan, preparePlan, skipSalarySetup, startSalary } from "@/lib/plan-schema.mjs";
 import PlanTabs from "./PlanTabs";
 import CashSummary from "./CashSummary";
 import ReserveBuckets from "./ReserveBuckets";
@@ -41,6 +46,7 @@ import PlanComparisonModal from "./PlanComparisonModal";
 import TransferModal from "./TransferModal";
 import EditSalaryModal from "./EditSalaryModal";
 import ConflictDialog from "./ConflictDialog";
+import SalarySetupDialog from "./SalarySetupDialog";
 import { IconAlert, IconBell, IconChart, IconCheck, IconDownload, IconLogout, IconMoon, IconPencil, IconSpinner, IconSun, IconUpload, IconWarning } from "@/components/ui/icons";
 
 async function api(url, opts) {
@@ -65,6 +71,7 @@ export default function Dashboard() {
   const [transferModalOpen, setTransferModalOpen] = useState(false);
   const [transferModalConfig, setTransferModalConfig] = useState({});
   const [salaryModalOpen, setSalaryModalOpen] = useState(false);
+  const [setupLater, setSetupLater] = useState([]); // planos em que a pergunta do salário foi adiada
   const [allPlansData, setAllPlansData] = useState([]);
   const [currentUser, setCurrentUser] = useState(null);
 
@@ -72,6 +79,7 @@ export default function Dashboard() {
   const [undo, setUndo] = useState(null); // { planId, before, id, label }
   const toastTimer = useRef(null);
   const undoTimer = useRef(null);
+  const selectedMonthRef = useRef(null);
   const fileInputRef = useRef(null);
 
   /* ---- inicialização do tema dark ---- */
@@ -164,10 +172,12 @@ export default function Dashboard() {
   };
 
   const useServerVersion = () => {
-    const server = saver.useServer();
+    const latest = saver.useServer();
     setConflict(null);
     setUndo(null);
-    if (!server) return;
+    if (!latest) return;
+    const server = preparePlan(latest, currentMonth());
+    saver.load(server);
     setPlan(server);
     setStatus("idle");
     showToast("Versão mais nova carregada.");
@@ -194,8 +204,9 @@ export default function Dashboard() {
     if (!activeId) return;
     let cancelled = false;
     api(`/api/plans/${activeId}`)
-      .then(({ plan: p }) => {
+      .then(({ plan: stored }) => {
         if (cancelled) return;
+        const p = preparePlan(stored, currentMonth());
         saver.load(p);
         setUndo(null);
         setPlan(p);
@@ -203,8 +214,7 @@ export default function Dashboard() {
         const list = monthList(p.startMonth, p.monthsCount);
         setMonth((cur) => {
           if (cur && list.includes(cur)) return cur;
-          const now = new Date();
-          const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+          const today = currentMonth();
           return list.includes(today) ? today : list[0];
         });
       })
@@ -232,6 +242,11 @@ export default function Dashboard() {
       window.removeEventListener("online", online);
     };
   }, [saver]);
+
+  // Com o histórico crescendo, o mês escolhido pode estar fora da área visível da barra
+  useEffect(() => {
+    selectedMonthRef.current?.scrollIntoView({ inline: "center", block: "nearest" });
+  }, [month, plan?.id]);
 
   /* ---- ações de planos ---- */
   const selectPlan = async (id) => {
@@ -317,7 +332,7 @@ export default function Dashboard() {
       const fullPlans = await Promise.all(
         plans.map(async (p) => {
           const res = await api(`/api/plans/${p.id}`);
-          return res.plan;
+          return preparePlan(res.plan, currentMonth());
         })
       );
       setAllPlansData(fullPlans);
@@ -328,15 +343,28 @@ export default function Dashboard() {
   };
 
   /* ---- exportação e importação ---- */
-  const exportJSON = () => {
-    if (!plan) return;
-    const blob = new Blob([JSON.stringify(plan, null, 2)], { type: "application/json" });
-    const url = URL.createObjectURL(blob);
+  const downloadBackup = async () => {
+    try {
+      const { plan: backup } = await api(`/api/plans/${plan.id}/backup`);
+      downloadJSON(backup, `${plan.id}-antes-da-conversao.json`);
+      showToast("Cópia baixada. Para usá-la, importe o arquivo como um plano novo.");
+    } catch (e) {
+      showToast(e.message);
+    }
+  };
+
+  const downloadJSON = (data, filename) => {
+    const url = URL.createObjectURL(new Blob([JSON.stringify(data, null, 2)], { type: "application/json" }));
     const a = document.createElement("a");
     a.href = url;
-    a.download = `${plan.id}.json`;
+    a.download = filename;
     a.click();
     URL.revokeObjectURL(url);
+  };
+
+  const exportJSON = () => {
+    if (!plan) return;
+    downloadJSON(plan, `${plan.id}.json`);
     showToast(`Backup de ${plan.name} exportado em JSON!`);
   };
 
@@ -381,7 +409,7 @@ export default function Dashboard() {
         body: JSON.stringify({ name: `${imported.name || "Plano"} (Importado)` }),
       });
       // Sobrescrever o conteúdo do plano criado com o importado
-      const targetPlan = { ...imported, id: d.plan.id, name: d.plan.name, rev: d.plan.rev ?? 0 };
+      const targetPlan = { ...migratePlan(imported), id: d.plan.id, name: d.plan.name, rev: d.plan.rev ?? 0 };
       await api(`/api/plans/${d.plan.id}`, { method: "PUT", body: JSON.stringify(targetPlan) });
       setPlans(d.plans);
       setActiveId(d.plan.id);
@@ -397,7 +425,7 @@ export default function Dashboard() {
   const handlePayOverdue = () => {
     if (!plan || !month) return;
     const now = new Date();
-    const realMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
+    const realMonth = currentMonth(now);
     // Mês passado: tudo já venceu. Mês futuro: nada venceu ainda.
     const lastDueDay = month < realMonth ? 31 : month === realMonth ? now.getDate() : 0;
     const { updatedPlan, count } = markAllOverduePaid(plan, month, lastDueDay);
@@ -452,10 +480,15 @@ export default function Dashboard() {
   };
 
   /* ---- salário por plano ---- */
-  const handleUpdateSalary = ({ gross, net, recalculate13th }) => {
+  const handleUpdateSalary = (values) => {
     if (!plan) return;
-    commit(updatePlanSalary(plan, { gross, net, recalculate13th }));
-    showToast("Salário atualizado com sucesso!");
+    commit(setSalary(plan, values));
+    showToast(`Salário atualizado a partir de ${monthLabel(values.from)}.`);
+  };
+
+  const finishSalarySetup = (next, message) => {
+    commit(next);
+    showToast(message);
   };
 
   /* ---- fechamento de mês ---- */
@@ -484,10 +517,8 @@ export default function Dashboard() {
   const sim = useMemo(() => (plan && month ? simulateCashflow(plan, month) : null), [plan, month]);
   const reserveMetrics = useMemo(() => (plan && month ? calculateReserveProgress(plan, month) : null), [plan, month]);
   const closedMonthData = useMemo(() => (plan && month ? getClosedMonthData(plan, month) : null), [plan, month]);
-  const currentRealMonth = useMemo(() => {
-    const now = new Date();
-    return `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
-  }, []);
+  const currentRealMonth = currentMonth();
+  const askSalary = plan?.salarySetup === "pending" && !setupLater.includes(plan.id);
 
   const monthStatusMap = useMemo(() => {
     if (!plan || !months.length) return {};
@@ -579,8 +610,25 @@ export default function Dashboard() {
       {salaryModalOpen && plan && (
         <EditSalaryModal
           plan={plan}
+          months={months}
+          month={month}
           onSave={handleUpdateSalary}
+          onRemoveStep={(from) => commit(removeSalaryStep(plan, from))}
           onClose={() => setSalaryModalOpen(false)}
+        />
+      )}
+
+      {/* Planos antigos: qual receita já é o salário */}
+      {askSalary && month && !conflict && (
+        <SalarySetupDialog
+          key={plan.id}
+          plan={plan}
+          months={months}
+          today={currentRealMonth}
+          onChooseIncome={(id) => finishSalarySetup(markAsSalary(plan, id), "Pronto: o salário entra sozinho todo mês.")}
+          onStartSalary={(values) => finishSalarySetup(startSalary(plan, values), "Pronto: o salário entra sozinho todo mês.")}
+          onSkip={() => finishSalarySetup(skipSalarySetup(plan), "Certo: nenhum salário será lançado.")}
+          onLater={() => setSetupLater([...setupLater, plan.id])}
         />
       )}
 
@@ -648,6 +696,14 @@ export default function Dashboard() {
                 >
                   <IconDownload className="h-4 w-4" /> Importar JSON
                 </button>
+                <button
+                  type="button"
+                  onClick={downloadBackup}
+                  title="Como este plano estava antes da última atualização de formato"
+                  className="flex w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-xs font-medium text-slate-700 hover:bg-indigo-50 hover:text-indigo-600 dark:text-slate-300 dark:hover:bg-slate-800 dark:hover:text-white transition-colors"
+                >
+                  <IconDownload className="h-4 w-4" /> Cópia anterior
+                </button>
               </div>
             </div>
           )}
@@ -709,17 +765,22 @@ export default function Dashboard() {
           <section className="flex flex-wrap items-center gap-x-6 gap-y-3 rounded-2xl border border-slate-200/80 bg-white/90 p-4 text-xs shadow-xs backdrop-blur-sm dark:border-slate-800 dark:bg-slate-900/90">
             <div className="flex items-center gap-2.5">
               <div>
-                <div className="font-semibold text-slate-500 dark:text-slate-400">Salário líquido mensal</div>
+                <div className="font-semibold text-slate-500 dark:text-slate-400">Salário líquido em {monthLabel(month)}</div>
                 <div className="mt-0.5 text-sm font-bold text-slate-900 dark:text-white">
-                  {brl(plan.salary?.net)}{" "}
+                  {brl(salaryAt(plan, month).net)}{" "}
                   <span className="text-xs font-normal text-slate-400">
-                    (bruto {brl(plan.salary?.gross)})
+                    (bruto {brl(salaryAt(plan, month).gross)})
                   </span>
                 </div>
               </div>
               <button
                 type="button"
-                onClick={() => setSalaryModalOpen(true)}
+                onClick={() =>
+                  // Com a pergunta pendente, lançar o salário por aqui poderia contá-lo em dobro
+                  plan.salarySetup === "pending"
+                    ? setSetupLater(setupLater.filter((id) => id !== plan.id))
+                    : setSalaryModalOpen(true)
+                }
                 title="Editar salário bruto e líquido deste plano"
                 className="rounded-xl border border-slate-200 bg-white px-2.5 py-1 text-xs font-semibold text-indigo-600 shadow-2xs hover:bg-indigo-50 dark:border-slate-700 dark:bg-slate-800 dark:text-indigo-400 dark:hover:bg-indigo-950/40 transition-colors"
               >
@@ -765,6 +826,7 @@ export default function Dashboard() {
               return (
                 <button
                   key={m}
+                  ref={isSelected ? selectedMonthRef : undefined}
                   type="button"
                   onClick={() => setMonth(m)}
                   className={`group relative inline-flex items-center gap-1.5 whitespace-nowrap rounded-xl px-3.5 py-2 text-xs font-bold transition-all ${
@@ -839,7 +901,7 @@ export default function Dashboard() {
                 onEditItem={handleEditItem}
                 onAddIncome={(entry) => commit(addCustomIncome(plan, entry))}
                 onRemove={handleRemoveItem}
-                onGenerate13th={() => commit(regenerate13th(plan))}
+                onGenerate13th={has13th(plan) ? undefined : () => commit(add13th(plan))}
               />
             </div>
             <div>

@@ -83,11 +83,62 @@ test("pagar vencidas marca só até o dia informado", () => {
   assert.equal(f.markAllOverduePaid(p, "2026-11", 0).count, 0);
 });
 
-test("13º: duas parcelas, sem duplicar ao recalcular", () => {
-  const p = f.regenerate13th(f.regenerate13th(base({ salary: { gross: 5000, net: 4000 } })));
-  assert.equal(p.incomes.length, 2);
-  assert.equal(f.summarize(p, "2026-11").entradas, 2500);
-  assert.equal(f.summarize(p, "2026-12").entradas, 1500);
+test("13º: duas parcelas todo ano, sem duplicar, acompanhando o salário", () => {
+  let p = f.setSalary(base({ monthsCount: 30 }), { from: "2026-11", gross: 5000, net: 4000, day: 5 });
+  assert.equal(f.has13th(p), false);
+  p = f.add13th(f.add13th(p));
+  assert.equal(f.has13th(p), true);
+  p = f.setSalary(p, { from: "2027-03", gross: 6000, net: 4800 });
+  const in13 = (m) => f.monthData(p, m).incomes.filter((o) => o.rule !== "salario").map((o) => o.amount);
+  assert.deepEqual(["2026-11", "2026-12", "2027-06", "2027-11", "2027-12", "2028-11"].map(in13), [
+    [2500], [1500], [], [3000], [1800], [3000],
+  ]);
+});
+
+test("13º: remover um ano mantém os outros", () => {
+  let p = f.add13th(f.setSalary(base({ monthsCount: 30 }), { from: "2026-11", gross: 5000, net: 4000 }));
+  p = f.removeItem(p, "inc-13-1", "2027-11", "single");
+  const n = (x, m) => f.monthData(x, m).incomes.length;
+  assert.deepEqual([n(p, "2026-11"), n(p, "2027-11"), n(p, "2028-11")], [2, 1, 2]);
+  p = f.removeItem(p, "inc-13-1", "2028-11", "forward");
+  assert.deepEqual([n(p, "2026-11"), n(p, "2028-11")], [2, 1]);
+});
+
+const nets = (p, months) => months.map((m) => f.summarize(p, m).entradas);
+
+test("salário entra todo mês e o reajuste não muda os meses anteriores", () => {
+  let p = f.setSalary(base(), { from: "2026-12", gross: 5000, net: 4000, day: 7 });
+  p = f.setSalary(p, { from: "2027-02", gross: 5500, net: 4400 });
+  assert.equal(p.incomes.length, 1);
+  assert.equal(p.incomes[0].day, 7);
+  assert.deepEqual(nets(p, ["2026-11", "2026-12", "2027-01", "2027-02", "2027-12"]), [0, 4000, 4000, 4400, 4400]);
+  assert.deepEqual(nets(f.removeSalaryStep(p, "2027-02"), ["2027-01", "2027-02"]), [4000, 4000]);
+  assert.equal(f.removeSalaryStep(p, "2026-12"), p);
+});
+
+test("salário: editar um mês, editar em diante, encerrar e retomar", () => {
+  const p = f.setSalary(base(), { from: "2026-11", gross: 5000, net: 4000 });
+  const occ = f.monthData(p, "2027-01").incomes[0];
+  const months = ["2026-12", "2027-01", "2027-02", "2027-03", "2027-04"];
+  assert.deepEqual(nets(f.applyOverride(p, occ, 3000), months), [4000, 3000, 4000, 4000, 4000]);
+  const fwd = f.applyOverride(p, occ, 4500, true);
+  assert.deepEqual(nets(fwd, months), [4000, 4500, 4500, 4500, 4500]);
+  assert.equal(f.salaryAt(fwd, "2027-01").gross, 5000);
+  const ended = f.removeItem(p, occ.itemId, "2027-01", "forward");
+  assert.deepEqual(nets(ended, months), [4000, 0, 0, 0, 0]);
+  assert.deepEqual(nets(f.setSalary(ended, { from: "2027-03", gross: 1, net: 100 }), months), [4000, 0, 0, 100, 100]);
+});
+
+test("valor 'este e os próximos' continua valendo quando o horizonte avança", () => {
+  const p = base({ expenses: [rec("e", 100)] });
+  const fwd = f.applyOverride(p, f.monthData(p, "2027-01").expenses[0], 150, true);
+  assert.deepEqual(["2026-12", "2027-01", "2029-06"].map((m) => amounts(fwd, m)[0]), [100, 150, 150]);
+});
+
+test("comparação começa no mês pedido", () => {
+  const p = base({ incomes: [rec("i", 100)] });
+  assert.equal(f.calculatePlanMetrics(p).totalIncomes, 1400);
+  assert.equal(f.calculatePlanMetrics(p, "2027-01").totalIncomes, 1200);
 });
 
 const removable = () =>

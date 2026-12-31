@@ -1,6 +1,6 @@
 "use client";
 import { useState } from "react";
-import { brl, CATEGORIES, daysInMonth, fmtDate } from "@/lib/finance.mjs";
+import { brl, CATEGORIES, daysInMonth, fmtDate, monthLabel } from "@/lib/finance.mjs";
 import AmountCell from "./AmountCell";
 import DeleteItemDialog from "./DeleteItemDialog";
 import { IconHome, IconCart, IconCard, IconPencil, IconX, IconWarning, IconChevronRight } from "@/components/ui/icons";
@@ -245,7 +245,7 @@ export default function ExpenseList({
       recurrence: form.recurrence,
       installments:
         form.recurrence === "installments"
-          ? Math.min(Math.max(parseInt(form.installments || "2", 10), 2), 36)
+          ? Math.min(Math.max(parseInt(form.installments || "2", 10), 2), 420)
           : 1,
     });
 
@@ -276,11 +276,6 @@ export default function ExpenseList({
     items: filtered.filter((o) => o.category === cat),
     total: filtered.filter((o) => o.category === cat).reduce((s, o) => s + o.amount, 0),
   })).filter((g) => g.items.length > 0);
-
-  const maxInstallmentsForMonth = (monthStr) => {
-    const m = parseInt(monthStr.split("-")[1], 10);
-    return Math.max(1, 12 - m + 1);
-  };
 
   return (
     <div className="card overflow-hidden">
@@ -381,8 +376,9 @@ export default function ExpenseList({
               onChange={(e) => setForm({ ...form, recurrence: e.target.value })}
             >
               <option value="once">Somente neste mês</option>
-              <option value="untilDec">Todo mês (até Dezembro)</option>
-              <option value="installments" disabled={maxInstallmentsForMonth(month) < 2}>Parcelado (N meses, até Dez)</option>
+              <option value="monthly">Todo mês</option>
+              <option value="untilDec">Todo mês, até Dezembro</option>
+              <option value="installments">Parcelado</option>
             </select>
           </label>
           {form.recurrence === "installments" && (
@@ -392,12 +388,12 @@ export default function ExpenseList({
                 className="field"
                 type="number"
                 min="2"
-                max={String(maxInstallmentsForMonth(month))}
+                max="420"
                 value={form.installments}
                 onChange={(e) => setForm({ ...form, installments: e.target.value })}
               />
               <span className="mt-1 block text-[10px] text-slate-500 dark:text-slate-400">
-                Repetirá até Dezembro (máx. {maxInstallmentsForMonth(month)} meses a partir de {month.split("-")[1]}/{month.split("-")[0]}).
+                Uma por mês, a partir de {monthLabel(month)}.
               </span>
             </label>
           )}
